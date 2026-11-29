@@ -1,0 +1,135 @@
+services:
+  database:
+    image: mysql:8.0
+    container_name: hostelsaathi-db
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-hostelsaathi}
+      MYSQL_USER: ${DB_USER:-hostelsaathi_user}
+      MYSQL_PASSWORD: ${DB_PASS:?DB_PASS must be set in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS:?DB_ROOT_PASS must be set in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/hostelsaathi.sql:/docker-entrypoint-initdb.d/01-hostelsaathi.sql:ro
+    command:
+      - --max_connections=150
+      - --innodb_buffer_pool_size=256M
+      - --slow_query_log=1
+      - --long_query_time=1
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - hostelsaathi_net
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: hostelsaathi-backend
+    restart: unless-stopped
+    mem_limit: 384m
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      HS_DB_HOST: database
+      HS_DB_NAME: ${DB_NAME:-hostelsaathi}
+      HS_DB_USER: ${DB_USER:-hostelsaathi_user}
+      HS_DB_PASS: ${DB_PASS:?DB_PASS must be set in .env}
+      CORS_ALLOWED_ORIGIN: ${FRONTEND_URL:-http://localhost:5173}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_ENCRYPTION: ${SMTP_ENCRYPTION:-tls}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-no-reply@hostelsaathi.in}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-HostelSaathi}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:support@hostelsaathi.in}
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v20.0}
+    ports:
+      - "${BACKEND_PORT:-8085}:80"
+    volumes:
+      - backend_uploads:/var/www/html/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/index.php || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - hostelsaathi_net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8085}
+    container_name: hostelsaathi-frontend
+    restart: unless-stopped
+    mem_limit: 128m
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - hostelsaathi_net
+
+  phpmyadmin:
+    image: phpmyadmin:5.2
+    container_name: hostelsaathi-phpmyadmin
+    profiles: ["tools"]
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      PMA_HOST: database
+      PMA_PORT: 3306
+    ports:
+      - "${PMA_PORT:-8081}:80"
+    networks:
+      - hostelsaathi_net
+
+volumes:
+  mysql_data:
+  backend_uploads:
+
+networks:
+  hostelsaathi_net:
+    driver: bridge

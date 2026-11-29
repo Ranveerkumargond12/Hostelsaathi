@@ -1,0 +1,43 @@
+# HostelSaathi Backend Apache Configuration
+Options -Indexes
+DirectoryIndex index.php
+
+# PHP settings for shared hosting
+php_value upload_max_filesize 10M
+php_value post_max_size 15M
+php_value max_execution_time 60
+
+# Security & performance headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-XSS-Protection "1; mode=block"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    # Remove server signature
+    Header unset Server
+    Header unset X-Powered-By
+</IfModule>
+
+# Allow API routes without extension conflict
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Allow actual files and directories through
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Route everything else to index.php
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
+
+# Deny access to config, service, and template files
+<FilesMatch "^(database|cors|local|razorpay|EmailService|PushService|WhatsAppService|NotificationService|email_templates|rate_limit)\\.php$">
+    Require all denied
+</FilesMatch>
+
+# Deny access to hidden files
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+

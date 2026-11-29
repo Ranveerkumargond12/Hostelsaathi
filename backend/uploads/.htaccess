@@ -1,0 +1,5 @@
+# Protect PHP files in uploads directory
+<FilesMatch "\.php$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>

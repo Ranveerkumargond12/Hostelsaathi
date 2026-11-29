@@ -1,0 +1,33 @@
+# Stage 1: Build React + Vite production bundle
+FROM node:20-alpine AS builder
+WORKDIR /app
+
+COPY frontend/package*.json ./
+# Clean install with frozen lockfile for reproducible builds
+RUN npm ci --no-audit --no-fund
+
+COPY frontend/ ./
+
+ARG VITE_API_BASE_URL=http://localhost:8085
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+
+# Production build with optimizations
+RUN npm run build
+
+# Stage 2: Serve static bundle with Nginx (alpine = smallest image)
+FROM nginx:1.27-alpine
+
+# Remove default config
+RUN rm -f /etc/nginx/conf.d/default.conf
+
+# Custom config with security headers + compression + caching
+COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+
+# Copy production build
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+# Non-root user for security
+RUN chown -R nginx:nginx /usr/share/nginx/html
+
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
