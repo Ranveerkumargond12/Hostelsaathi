@@ -55,7 +55,7 @@ export default function BookingRequestsPage() {
                 <div>
                   <h3 className="font-bold text-[#20002E]">{b.student_name} &rarr; {b.hostel_name}</h3>
                   <p className="text-xs text-[#888888] mt-0.5">
-                    {b.room_type} ({b.number_of_beds} bed) &bull; Check-in: {b.check_in} &bull; Phone: {b.contact_phone || b.student_phone}
+                    {b.room_type} ({b.number_of_rooms ?? b.number_of_beds} rooms) &bull; Check-in: {b.check_in} &bull; Phone: {b.contact_phone || b.student_phone}
                   </p>
                   {b.special_requirements && (
                     <p className="text-xs text-[#333333] mt-1 italic">&ldquo;{b.special_requirements}&rdquo;</p>

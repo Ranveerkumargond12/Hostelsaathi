@@ -12,7 +12,6 @@ import {
   Sparkles,
   Scale,
   CalendarCheck,
-  Star,
 } from 'lucide-react';
 import MainLayout from '../layouts/MainLayout';
 import HostelCard from '../components/HostelCard';
@@ -35,6 +34,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [carouselIdx, setCarouselIdx] = useState(0);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [showUnavailable, setShowUnavailable] = useState(false);
 
   const [cityInput, setCityInput] = useState('');
   const [localityInput, setLocalityInput] = useState('');
@@ -43,7 +43,7 @@ export default function HomePage() {
   useEffect(() => {
     const loadHomeData = async () => {
       try {
-        const res = await api.get('/hostels/list.php?limit=12');
+        const res = await api.get(`/hostels/list.php?limit=12${showUnavailable ? '&include_unavailable=1' : ''}`);
         if (res.data.success) {
           setHostels(res.data.hostels || []);
           setCities(res.data.cities || []);
@@ -61,7 +61,7 @@ export default function HomePage() {
       }
     };
     loadHomeData();
-  }, [user, showToast]);
+  }, [user, showToast, showUnavailable]);
 
   const featured = hostels.filter((h) => Number(h.is_featured) === 1).slice(0, 5);
   const recommended = hostels.slice(0, 8);
@@ -251,9 +251,8 @@ export default function HomePage() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between mt-3 px-1">
-                    <div className="flex items-center gap-1 text-xs text-amber-300 font-semibold">
-                      <Star className="w-3.5 h-3.5 fill-amber-300" />
-                      {featured[carouselIdx]?.avg_rating} &bull; {featured[carouselIdx]?.city}
+                    <div className="text-xs text-purple-200 font-semibold">
+                      {featured[carouselIdx]?.city}
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -290,12 +289,23 @@ export default function HomePage() {
               Curated student-friendly stays with transparent pricing
             </p>
           </div>
-          <Link
-            to="/explore"
-            className="text-sm font-bold text-[#FF4B2B] hover:underline whitespace-nowrap"
-          >
-            View All &rarr;
-          </Link>
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 text-sm font-semibold text-[#20002E] cursor-pointer whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={showUnavailable}
+                onChange={(e) => setShowUnavailable(e.target.checked)}
+                className="accent-[#FF4B2B] w-4 h-4"
+              />
+              Show unavailable
+            </label>
+            <Link
+              to="/explore"
+              className="text-sm font-bold text-[#FF4B2B] hover:underline whitespace-nowrap"
+            >
+              View All &rarr;
+            </Link>
+          </div>
         </div>
 
         {loading ? (
@@ -316,33 +326,6 @@ export default function HomePage() {
             ))}
           </div>
         )}
-      </section>
-
-      {/* Popular Cities */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#20002E] mb-6">
-          {t('home.popularCities')}
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
-          {cities.map((c) => (
-            <Link
-              key={c.id}
-              to={`/explore?city=${encodeURIComponent(c.city_name)}`}
-              className="group relative h-32 rounded-2xl overflow-hidden shadow-card"
-            >
-              <img
-                src={c.image_url}
-                alt={c.city_name}
-                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#20002E]/90 via-[#20002E]/20 to-transparent" />
-              <div className="absolute bottom-2.5 left-2.5 right-2.5 text-white">
-                <p className="font-bold text-sm">{c.city_name}</p>
-                <p className="text-[10px] text-purple-200 truncate">{c.state_name}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
       </section>
 
       {/* Why HostelSaathi? */}

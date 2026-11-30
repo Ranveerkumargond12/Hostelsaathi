@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getDashboardPath, isAdminUser } from '../utils/authorization';
 
 export default function ProtectedRoute({ children, allowedRoles = [] }) {
   const { user, loading } = useAuth();
@@ -18,10 +19,11 @@ export default function ProtectedRoute({ children, allowedRoles = [] }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
-    const fallback =
-      user.role === 'admin' ? '/admin' : user.role === 'owner' ? '/owner' : '/dashboard';
-    return <Navigate to={fallback} replace />;
+  const allowed = allowedRoles.length === 0 || (
+    allowedRoles.includes(user.role) && (user.role !== 'admin' || isAdminUser(user))
+  );
+  if (!allowed) {
+    return <Navigate to={getDashboardPath(user)} replace />;
   }
 
   return children;

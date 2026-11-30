@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MapPin, Star, BedDouble } from 'lucide-react';
+import { Heart, MapPin, BedDouble } from 'lucide-react';
 import { getAssetUrl } from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -56,10 +56,6 @@ export default function HostelCard({ hostel, isFavorite = false, onToggleFavorit
         )}
 
         <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
-          <div className="flex items-center gap-1 bg-[#20002E]/80 backdrop-blur px-2.5 py-1 rounded-full text-xs font-semibold">
-            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-            <span>{Number(hostel.avg_rating || 4.5).toFixed(1)}</span>
-          </div>
           <div className="flex items-center gap-1 bg-white/95 text-[#20002E] px-2.5 py-1 rounded-full text-xs font-bold">
             <BedDouble className="w-3.5 h-3.5 text-[#FF4B2B]" />
             <span>

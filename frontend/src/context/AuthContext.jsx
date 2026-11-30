@@ -11,6 +11,7 @@ export function AuthProvider({ children }) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const pollTimerRef = useRef(null);
+  const authRevisionRef = useRef(0);
 
   // Lightweight unread-count poll — does NOT re-fetch full list
   const pollUnreadCount = useCallback(async () => {
@@ -56,8 +57,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const refreshProfile = useCallback(async () => {
+    const revision = authRevisionRef.current;
     try {
       const res = await api.get('/auth/profile.php');
+      if (revision !== authRevisionRef.current) return;
       if (res.data.csrf_token) setCsrfToken(res.data.csrf_token);
       if (res.data.authenticated && res.data.user) {
         setUser(res.data.user);
@@ -70,6 +73,7 @@ export function AuthProvider({ children }) {
         stopPolling();
       }
     } catch {
+      if (revision !== authRevisionRef.current) return;
       setUser(null);
       setNotifications([]);
       setUnreadCount(0);
@@ -98,6 +102,7 @@ export function AuthProvider({ children }) {
   const login = async (identifier, password) => {
     const res = await api.post('/auth/login.php', { identifier, password });
     if (res.data.success) {
+      authRevisionRef.current += 1;
       setUser(res.data.user);
       fetchNotifications();
       startPolling();
@@ -108,6 +113,7 @@ export function AuthProvider({ children }) {
   const register = async (payload) => {
     const res = await api.post('/auth/register.php', payload);
     if (res.data.success) {
+      authRevisionRef.current += 1;
       setUser(res.data.user);
       fetchNotifications();
       startPolling();
@@ -118,6 +124,7 @@ export function AuthProvider({ children }) {
   const verifyOtpLogin = async ({ phone, otp, preferred_language = 'en' }) => {
     const res = await api.post('/auth/otp-verify.php', { phone, otp, preferred_language });
     if (res.data.success) {
+      authRevisionRef.current += 1;
       setUser(res.data.user);
       fetchNotifications();
       startPolling();
@@ -126,6 +133,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
+    authRevisionRef.current += 1;
     try {
       await api.post('/auth/logout.php');
     } finally {

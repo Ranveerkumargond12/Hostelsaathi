@@ -16,6 +16,7 @@ $minPrice      = isset($_GET['min_price']) && $_GET['min_price'] !== '' ? (float
 $maxPrice      = isset($_GET['max_price']) && $_GET['max_price'] !== '' ? (float) $_GET['max_price'] : null;
 $minRating     = isset($_GET['min_rating']) && $_GET['min_rating'] !== '' ? (float) $_GET['min_rating'] : null;
 $availableOnly = isset($_GET['available_only']) && $_GET['available_only'] === '1';
+$includeUnavailable = isset($_GET['include_unavailable']) && $_GET['include_unavailable'] === '1';
 $facilitiesRaw = sanitizeText($_GET['facilities'] ?? '');
 $sort          = sanitizeText($_GET['sort'] ?? 'recent');
 $page          = max(1, (int) ($_GET['page'] ?? 1));
@@ -51,11 +52,11 @@ if ($maxPrice !== null) {
     $params[] = $maxPrice;
 }
 if ($roomType !== '') {
-    $where[] = 'EXISTS (SELECT 1 FROM rooms rm WHERE rm.hostel_id = h.id AND rm.room_type = ?)';
+    $where[] = 'EXISTS (SELECT 1 FROM rooms rm WHERE rm.hostel_id = h.id AND rm.is_published = 1 AND rm.is_available = 1 AND rm.is_archived = 0 AND rm.room_type = ?)';
     $params[] = $roomType;
 }
-if ($availableOnly) {
-    $where[] = 'h.availability = 1 AND EXISTS (SELECT 1 FROM rooms rm WHERE rm.hostel_id = h.id AND rm.available_beds > 0)';
+if ($availableOnly || !$includeUnavailable) {
+    $where[] = 'h.availability = 1 AND EXISTS (SELECT 1 FROM rooms rm WHERE rm.hostel_id = h.id AND rm.is_published = 1 AND rm.is_available = 1 AND rm.is_archived = 0 AND rm.available_beds > 0)';
 }
 if ($facilitiesRaw !== '') {
     $facList = array_filter(array_map('trim', explode(',', $facilitiesRaw)));
@@ -92,7 +93,7 @@ $sql = "
         COALESCE((SELECT image_path FROM hostel_images hi WHERE hi.hostel_id = h.id ORDER BY hi.is_primary DESC, hi.id ASC LIMIT 1), '') AS primary_image,
         COALESCE((SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.hostel_id = h.id), 4.5) AS avg_rating,
         (SELECT COUNT(*) FROM reviews r WHERE r.hostel_id = h.id) AS review_count,
-        COALESCE((SELECT SUM(rm.available_beds) FROM rooms rm WHERE rm.hostel_id = h.id), 0) AS total_available_beds,
+        COALESCE((SELECT SUM(rm.available_beds) FROM rooms rm WHERE rm.hostel_id = h.id AND rm.is_published = 1 AND rm.is_available = 1 AND rm.is_archived = 0), 0) AS total_available_beds,
         (SELECT GROUP_CONCAT(f.facility_name SEPARATOR ',')
          FROM hostel_facilities hf
          JOIN facilities f ON f.id = hf.facility_id

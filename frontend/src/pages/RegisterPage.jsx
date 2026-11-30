@@ -104,8 +104,7 @@ export default function RegisterPage() {
               onChange={(e) => setForm({ ...form, role: e.target.value })}
               className="w-full bg-[#F8F7FC] border border-[#E6E6FA] rounded-2xl px-4 py-3 text-sm font-semibold text-[#20002E] focus:outline-none"
             >
-              <option value="student">Student</option>
-              <option value="professional">Working Professional</option>
+              <option value="student">User / Student</option>
               <option value="owner">Hostel Owner</option>
             </select>
           </div>

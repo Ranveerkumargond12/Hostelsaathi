@@ -42,9 +42,9 @@ if (!$hostel) {
 }
 
 $authUser = getCurrentUser();
+$canManageHostel = $authUser && ((int) $hostel['owner_id'] === (int) $authUser['id'] || isAdminUser($authUser));
 if ($hostel['approval_status'] !== 'approved') {
-    $isOwner = $authUser && ((int) $hostel['owner_id'] === $authUser['id'] || $authUser['role'] === 'admin');
-    if (!$isOwner) {
+    if (!$canManageHostel) {
         jsonResponse(['success' => false, 'message' => 'Hostel listing is not publicly available.'], 403);
     }
 }
@@ -55,9 +55,22 @@ $imgStmt = $pdo->prepare('SELECT * FROM hostel_images WHERE hostel_id = ? ORDER 
 $imgStmt->execute([$hostelId]);
 $hostel['images'] = $imgStmt->fetchAll();
 
-$roomStmt = $pdo->prepare('SELECT * FROM rooms WHERE hostel_id = ? ORDER BY price ASC');
+$roomSql = "SELECT r.*,
+    COALESCE((SELECT ri.image_path FROM room_images ri WHERE ri.room_id = r.id ORDER BY ri.is_primary DESC, ri.id ASC LIMIT 1), '') AS primary_image
+    FROM rooms r WHERE r.hostel_id = ? AND r.is_archived = 0";
+if (!$canManageHostel) {
+    $roomSql .= ' AND r.is_published = 1 AND r.is_available = 1';
+}
+$roomSql .= ' ORDER BY r.price ASC';
+$roomStmt = $pdo->prepare($roomSql);
 $roomStmt->execute([$hostelId]);
 $hostel['rooms'] = $roomStmt->fetchAll();
+$roomImagesStmt = $pdo->prepare('SELECT id, image_path, is_primary FROM room_images WHERE room_id = ? ORDER BY is_primary DESC, id ASC');
+foreach ($hostel['rooms'] as &$room) {
+    $roomImagesStmt->execute([(int) $room['id']]);
+    $room['images'] = $roomImagesStmt->fetchAll();
+}
+unset($room);
 
 $facStmt = $pdo->prepare('SELECT f.* FROM hostel_facilities hf JOIN facilities f ON f.id = hf.facility_id WHERE hf.hostel_id = ?');
 $facStmt->execute([$hostelId]);

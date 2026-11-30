@@ -82,7 +82,7 @@ export default function AdminBookingsPage() {
                       <div className="font-semibold">{b.hostel_name}</div>
                       <div className="text-xs text-[#888888]">{b.city}</div>
                     </td>
-                    <td className="p-4">{b.room_type} ({b.number_of_beds} bed)</td>
+                    <td className="p-4">{b.room_type} ({b.number_of_rooms ?? b.number_of_beds} rooms)</td>
                     <td className="p-4">{b.check_in}</td>
                     <td className="p-4">
                       <span className={`px-3 py-1 rounded-full text-xs font-bold capitalize ${STATUS_COLORS[b.booking_status] || 'bg-[#E6E6FA] text-[#20002E]'}`}>

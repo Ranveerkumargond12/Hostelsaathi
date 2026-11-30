@@ -21,7 +21,7 @@ $pdo->beginTransaction();
 
 try {
     $stmt = $pdo->prepare("
-        SELECT b.*, h.owner_id, h.hostel_name, r.available_beds
+        SELECT b.*, h.owner_id, h.hostel_name, r.available_beds, r.capacity
         FROM bookings b
         JOIN hostels h ON h.id = b.hostel_id
         JOIN rooms r ON r.id = b.room_id
@@ -36,7 +36,7 @@ try {
         jsonResponse(['success' => false, 'message' => 'Booking not found.'], 404);
     }
 
-    $isOwner = ((int) $booking['owner_id'] === $user['id']) || $user['role'] === 'admin';
+    $isOwner = ((int) $booking['owner_id'] === $user['id']) || isAdminUser($user);
     $isStudent = ((int) $booking['user_id'] === $user['id']);
 
     if (in_array($newStatus, ['approved', 'rejected'], true) && !$isOwner) {
@@ -54,17 +54,22 @@ try {
         jsonResponse(['success' => true, 'message' => 'Status already updated.']);
     }
 
-    // Manage available_beds atomically
-    if ($newStatus === 'approved' && $oldStatus !== 'approved') {
-        if ((int) $booking['available_beds'] < (int) $booking['number_of_beds']) {
+    $reservedRoomCount = max(1, (int) ($booking['number_of_rooms'] ?? 1));
+    $inventoryReserved = (int) ($booking['inventory_reserved'] ?? 0) === 1;
+    // Pending bookings reserve rooms at submission. Older requests are reserved
+    // when approved, and inventory is released exactly once on rejection/cancellation.
+    if ($newStatus === 'approved' && !$inventoryReserved) {
+        $reserve = $pdo->prepare('UPDATE rooms SET available_beds = available_beds - ? WHERE id = ? AND available_beds >= ?');
+        $reserve->execute([$reservedRoomCount, (int) $booking['room_id'], $reservedRoomCount]);
+        if ($reserve->rowCount() !== 1) {
             $pdo->rollBack();
-            jsonResponse(['success' => false, 'message' => 'Insufficient available beds to approve this booking.'], 409);
+            jsonResponse(['success' => false, 'message' => 'Not enough rooms are available to approve this booking.'], 409);
         }
-        $pdo->prepare('UPDATE rooms SET available_beds = available_beds - ? WHERE id = ?')
-            ->execute([(int) $booking['number_of_beds'], (int) $booking['room_id']]);
-    } elseif ($oldStatus === 'approved' && in_array($newStatus, ['cancelled', 'rejected'], true)) {
-        $pdo->prepare('UPDATE rooms SET available_beds = LEAST(capacity, available_beds + ?) WHERE id = ?')
-            ->execute([(int) $booking['number_of_beds'], (int) $booking['room_id']]);
+        $pdo->prepare('UPDATE bookings SET inventory_reserved = 1 WHERE id = ?')->execute([$bookingId]);
+    } elseif (in_array($newStatus, ['cancelled', 'rejected'], true) && $inventoryReserved) {
+        $pdo->prepare('UPDATE rooms SET available_beds = available_beds + ? WHERE id = ?')
+            ->execute([$reservedRoomCount, (int) $booking['room_id']]);
+        $pdo->prepare('UPDATE bookings SET inventory_reserved = 0 WHERE id = ?')->execute([$bookingId]);
     }
 
     if ($newStatus === 'cancelled') {

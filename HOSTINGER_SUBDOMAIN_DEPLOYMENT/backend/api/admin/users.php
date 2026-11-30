@@ -31,6 +31,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!in_array($role, ['student', 'professional', 'owner', 'admin'], true)) {
             jsonResponse(['success' => false, 'message' => 'Invalid role.'], 422);
         }
+        if ($role === 'admin' && $userId !== HS_ADMIN_USER_ID) {
+            jsonResponse(['success' => false, 'message' => 'Only the fixed administrator account may have admin access.'], 422);
+        }
         $pdo->prepare('UPDATE users SET role = ? WHERE id = ?')->execute([$role, $userId]);
         jsonResponse(['success' => true, 'message' => 'User role updated.']);
     }

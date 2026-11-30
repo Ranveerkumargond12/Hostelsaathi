@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../config/razorpay.php';
 require_once __DIR__ . '/../../utils/response.php';
 require_once __DIR__ . '/../../middleware/auth.php';
+require_once __DIR__ . '/../../services/NotificationService.php';
 
 requireMethod('POST');
 $user = requireAuth();
@@ -40,7 +41,7 @@ try {
         $pdo->rollBack();
         jsonResponse(['success' => false, 'message' => 'Payment order not found.'], 404);
     }
-    if ((int) $payment['user_id'] !== $user['id'] && $user['role'] !== 'admin') {
+    if ((int) $payment['user_id'] !== $user['id'] && !isAdminUser($user)) {
         $pdo->rollBack();
         jsonResponse(['success' => false, 'message' => 'Unauthorized for this payment order.'], 403);
     }
@@ -90,17 +91,27 @@ try {
         ]);
     }
 
-    if ($paymentId === '' || $signature === '') {
-        $pdo->rollBack();
-        jsonResponse(['success' => false, 'message' => 'razorpay_payment_id and razorpay_signature are required.'], 422);
-    }
+    if ($action === 'demo_pay') {
+        if (!isDemoPaymentMode()) {
+            $pdo->rollBack();
+            jsonResponse(['success' => false, 'message' => 'Demo payment mode is disabled.'], 403);
+        }
+        $paymentId = 'pay_demo_' . bin2hex(random_bytes(8));
+        $signature = 'demo_verified_' . hash('sha256', $orderId . '|' . $paymentId);
+        $method    = 'demo';
+    } else {
+        if ($paymentId === '' || $signature === '') {
+            $pdo->rollBack();
+            jsonResponse(['success' => false, 'message' => 'razorpay_payment_id and razorpay_signature are required.'], 422);
+        }
 
-    if (!verifyRazorpayPaymentSignature($orderId, $paymentId, $signature)) {
-        $pdo->prepare("UPDATE payments SET payment_status = 'failed', failure_reason = 'Invalid HMAC signature' WHERE id = ?")
-            ->execute([(int) $payment['id']]);
-        logPaymentAudit($pdo, $user['id'], 'INVALID_SIGNATURE', 'payment', (int) $payment['id'], ['order_id' => $orderId]);
-        $pdo->commit();
-        jsonResponse(['success' => false, 'message' => 'Payment signature verification failed.'], 400);
+        if (!verifyRazorpayPaymentSignature($orderId, $paymentId, $signature)) {
+            $pdo->prepare("UPDATE payments SET payment_status = 'failed', failure_reason = 'Invalid HMAC signature' WHERE id = ?")
+                ->execute([(int) $payment['id']]);
+            logPaymentAudit($pdo, $user['id'], 'INVALID_SIGNATURE', 'payment', (int) $payment['id'], ['order_id' => $orderId]);
+            $pdo->commit();
+            jsonResponse(['success' => false, 'message' => 'Payment signature verification failed.'], 400);
+        }
     }
 
     $upd = $pdo->prepare("

@@ -17,6 +17,7 @@ import Logo from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useVoiceCommandRegistry } from '../context/VoiceCommandContext';
+import { getDashboardPath } from '../utils/authorization';
 
 export default function Navbar() {
   const {
@@ -46,8 +47,7 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const dashboardPath =
-    user?.role === 'admin' ? '/admin' : user?.role === 'owner' ? '/owner' : '/dashboard';
+  const dashboardPath = getDashboardPath(user);
 
   const handleLogout = async () => {
     await logout();

@@ -1,12 +1,27 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Users, Building2, Clock, CalendarCheck, ShieldCheck } from 'lucide-react';
 import MainLayout from '../layouts/MainLayout';
 import api from '../services/api';
+import { useVoiceCommands } from '../context/VoiceCommandContext';
 
 export default function AdminDashboard() {
+  const navigate = useNavigate();
   const [stats, setStats] = useState({});
   const [cityStats, setCityStats] = useState([]);
+
+  const dashboardVoiceCommands = useMemo(() => [
+    { patterns: ['manage users', 'users and roles', 'user roles', 'all users'], route: '/admin/users' },
+    { patterns: ['hostel pending', 'pending hostel', 'pending approvals', 'approve hostels', 'hostel approvals', 'manage hostels', 'admin hostels'], route: '/admin/hostels' },
+    { patterns: ['manage bookings', 'all bookings', 'booking list', 'admin bookings'], route: '/admin/bookings' },
+    { patterns: ['payments and payouts', 'payments payouts', 'payments', 'payouts', 'admin payments'], route: '/admin/payments' },
+    { patterns: ['notifications and broadcast', 'notifications broadcast', 'broadcast', 'announcements', 'admin notifications'], route: '/admin/notifications' },
+  ].map((command) => ({
+    patterns: command.patterns,
+    description: `Open ${command.patterns[0]}`,
+    handler: () => navigate(command.route),
+  })), [navigate]);
+  useVoiceCommands(dashboardVoiceCommands);
 
   useEffect(() => {
     api.get('/admin/dashboard.php').then((res) => {

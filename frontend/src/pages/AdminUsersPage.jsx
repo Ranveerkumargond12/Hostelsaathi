@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import MainLayout from '../layouts/MainLayout';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { isAdminUser } from '../utils/authorization';
 
 export default function AdminUsersPage() {
   const { showToast } = useToast();
@@ -79,7 +80,7 @@ export default function AdminUsersPage() {
                   <td className="p-4">
                     <select
                       value={u.role}
-                      disabled={u.role === 'admin'}
+                      disabled={isAdminUser(u)}
                       onChange={(e) => handleRoleChange(u.id, e.target.value)}
                       className="rounded-xl bg-[#F8F7FC] border border-[#E6E6FA] px-2.5 py-1 text-xs font-bold"
                     >
@@ -90,7 +91,7 @@ export default function AdminUsersPage() {
                     </select>
                   </td>
                   <td className="p-4 text-right">
-                    {u.role !== 'admin' && (
+                    {!isAdminUser(u) && (
                       <button
                         onClick={() => handleDelete(u.id)}
                         className="p-2 rounded-full bg-red-50 text-red-600 hover:bg-red-100"

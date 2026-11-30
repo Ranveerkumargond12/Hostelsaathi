@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS `bookings` (
   `check_in` date NOT NULL,
   `check_out` date DEFAULT NULL,
   `number_of_beds` int unsigned NOT NULL DEFAULT '1',
+  `number_of_rooms` int unsigned NOT NULL DEFAULT '1',
+  `inventory_reserved` tinyint(1) NOT NULL DEFAULT '0',
   `total_amount` decimal(10,2) NOT NULL DEFAULT '0.00',
   `special_requirements` text COLLATE utf8mb4_unicode_ci,
   `contact_phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,

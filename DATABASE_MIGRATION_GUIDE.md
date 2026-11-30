@@ -9,7 +9,7 @@
 
 ## 2. Upgrading an Existing Production Database
 1. **Mandatory Backup First:** In phpMyAdmin -> **Export** -> Quick/SQL -> save `backup_YYYYMMDD_HHMM.sql` locally.
-2. Apply only incremental migrations (`database/migrations/002_*.sql`, `003_*.sql`, `004_*.sql`) in order.
+2. Apply only incremental migrations (`database/migrations/002_*.sql` through `006_*.sql`) in order. Migration `005_room_photos_and_publishing.sql` adds room photos and publish status; migration `006_hostel_contact_and_location_details.sql` adds the additional property, contact, and location fields.
 3. Never run `DROP TABLE` or `TRUNCATE` on production tables.
 
 ## 3. Automated Backups & Monitoring

@@ -183,8 +183,8 @@ export default function CheckoutPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
             <div className="p-4 rounded-2xl bg-[#F8F7FC]">
-              <p className="text-xs text-[#888888] flex items-center gap-1"><BedDouble className="w-3.5 h-3.5 text-[#FF4B2B]" /> Room &amp; Beds</p>
-              <p className="font-bold text-[#20002E] mt-1">{booking.room_type} ({booking.number_of_beds} bed)</p>
+              <p className="text-xs text-[#888888] flex items-center gap-1"><BedDouble className="w-3.5 h-3.5 text-[#FF4B2B]" /> Room &amp; Occupants</p>
+              <p className="font-bold text-[#20002E] mt-1">{booking.room_type} ({booking.number_of_rooms ?? booking.number_of_beds} rooms)</p>
             </div>
             <div className="p-4 rounded-2xl bg-[#F8F7FC]">
               <p className="text-xs text-[#888888] flex items-center gap-1"><Calendar className="w-3.5 h-3.5 text-[#FF4B2B]" /> Check-in</p>

@@ -1,15 +1,23 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Lock, Mail, ArrowRight, Mic, MicOff, Phone, Volume2 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { isAdminUser } from '../utils/authorization';
+import { useVoiceCommands } from '../context/VoiceCommandContext';
 import {
   parseSpokenMobileNumber,
   isValidIndianMobile,
   hasVoiceContinueCommand,
   speakVoiceFeedback,
 } from '../utils/voicePhoneParser';
+
+const LOCAL_DEMO_ACCOUNTS = [
+  { label: 'Admin', email: 'admin@hostelsaathi.in', password: 'Password@123' },
+  { label: 'Hostel Owner', email: 'rajesh.owner@example.com', password: 'Password@123' },
+  { label: 'Student', email: 'aarav.student@example.com', password: 'Password@123' },
+];
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -18,7 +26,7 @@ export default function LoginPage() {
   const location = useLocation();
 
   const prefilledPhone = location.state?.phone || '';
-  const [loginMode, setLoginMode] = useState(prefilledPhone ? 'voice' : 'voice');
+  const [loginMode, setLoginMode] = useState(prefilledPhone ? 'voice' : 'password');
 
   // Voice / Mobile OTP state
   const [mobile, setMobile] = useState(prefilledPhone);
@@ -32,10 +40,21 @@ export default function LoginPage() {
   const mobileRef = useRef(mobile);
   mobileRef.current = mobile;
 
+  const openOtpVerification = (phone, state = {}) => {
+    try {
+      window.sessionStorage.setItem('hs.pendingOtpPhone', phone);
+    } catch {
+      // Router state still supports normal navigation if storage is unavailable.
+    }
+    navigate('/verify-otp', { state: { phone, ...state } });
+  };
+
   // Email & Password state (preserved)
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submissionInProgressRef = useRef(false);
+  const localDemoLoginRef = useRef(() => {});
 
   useEffect(() => {
     return () => {
@@ -120,13 +139,10 @@ export default function LoginPage() {
                 : 'Continuing to Demo OTP verification.',
               voiceLang
             );
-            navigate('/verify-otp', {
-              state: {
-                phone: activeNumber,
-                lang: voiceLang === 'hi-IN' ? 'hi' : 'en',
-                autoVoice: true,
-                from: location.state?.from?.pathname,
-              },
+            openOtpVerification(activeNumber, {
+              lang: voiceLang === 'hi-IN' ? 'hi' : 'en',
+              autoVoice: true,
+              from: location.state?.from?.pathname,
             });
             return;
           }
@@ -145,13 +161,10 @@ export default function LoginPage() {
             setListening(false);
             setVoiceStatus('Number detected! Moving to OTP...');
             showToast('Mobile number detected! Proceeding to OTP.', 'success');
-            navigate('/verify-otp', {
-              state: {
-                phone: parsed,
-                lang: voiceLang === 'hi-IN' ? 'hi' : 'en',
-                autoVoice: true,
-                from: location.state?.from?.pathname,
-              },
+            openOtpVerification(parsed, {
+              lang: voiceLang === 'hi-IN' ? 'hi' : 'en',
+              autoVoice: true,
+              from: location.state?.from?.pathname,
             });
           } else {
             const msg = `Detected "${parsed}". Speak again or edit manually.`;
@@ -204,18 +217,48 @@ export default function LoginPage() {
       return;
     }
     setMobileError('');
-    navigate('/verify-otp', {
-      state: {
-        phone: cleaned,
-        lang: voiceLang === 'hi-IN' ? 'hi' : 'en',
-        from: location.state?.from?.pathname,
-      },
+    openOtpVerification(cleaned, {
+      lang: voiceLang === 'hi-IN' ? 'hi' : 'en',
+      from: location.state?.from?.pathname,
     });
+  };
+
+  const authenticateWithPassword = async (loginId, loginPassword) => {
+    if (submissionInProgressRef.current) return;
+    submissionInProgressRef.current = true;
+    setSubmitting(true);
+    try {
+      const res = await login(loginId, loginPassword);
+      if (res.success) {
+        showToast('Welcome back to HostelSaathi!', 'success');
+        const from = location.state?.from?.pathname;
+        if (from) return navigate(from);
+        if (isAdminUser(res.user)) navigate('/admin');
+        else if (res.user.role === 'owner') navigate('/owner');
+        else navigate('/home');
+      } else {
+        const serverMessage = typeof res.message === 'string' ? res.message.trim() : '';
+        const message = import.meta.env.DEV && (!serverMessage || /^login failed\.?$/i.test(serverMessage))
+          ? 'Login API rejected the request without details. Check that the PHP backend is current and connected to the local HostelSaathi database.'
+          : serverMessage || 'Login failed.';
+        showToast(message, 'error');
+      }
+    } catch (err) {
+      const message = err.response?.data?.message || (
+        import.meta.env.DEV
+          ? 'Cannot reach the PHP API. Start the backend and MySQL, then retry.'
+          : 'Unable to connect to the login service. Please try again.'
+      );
+      showToast(message, 'error');
+    } finally {
+      submissionInProgressRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submissionInProgressRef.current) return;
 
     const trimmedId = identifier.trim();
     if (!trimmedId || !password) {
@@ -227,29 +270,34 @@ export default function LoginPage() {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const res = await login(trimmedId, password);
-      if (res.success) {
-        showToast('Welcome back to HostelSaathi!', 'success');
-        const from = location.state?.from?.pathname;
-        if (from) return navigate(from);
-        if (res.user.role === 'admin') navigate('/admin');
-        else if (res.user.role === 'owner') navigate('/owner');
-        else navigate('/home');
-      }
-    } catch (err) {
-      showToast(err.response?.data?.message || 'Login failed.', 'error');
-    } finally {
-      setSubmitting(false);
-    }
+    await authenticateWithPassword(trimmedId, password);
   };
 
-  const fillDemo = (email) => {
+  const fillLocalDemoAccount = (account) => {
     setLoginMode('password');
-    setIdentifier(email);
-    setPassword('Password@123');
+    setIdentifier(account.email);
+    setPassword(account.password);
   };
+
+  const loginLocalDemoAccount = async (account) => {
+    fillLocalDemoAccount(account);
+    await authenticateWithPassword(account.email, account.password);
+  };
+  localDemoLoginRef.current = loginLocalDemoAccount;
+
+  const demoVoiceCommands = useMemo(() => LOCAL_DEMO_ACCOUNTS.map((account) => {
+    const patterns = account.label === 'Admin'
+      ? ['admin login', 'login as admin', 'admin sign in', 'एडमिन लॉगिन', 'admin', 'एडमिन']
+      : account.label === 'Student'
+      ? ['student login', 'user login', 'login as student', 'student sign in', 'स्टूडेंट लॉगिन', 'छात्र लॉगिन', 'student', 'user', 'स्टूडेंट', 'छात्र']
+      : ['hostel login', 'hostel owner login', 'owner login', 'login as hostel owner', 'hostel malik login', 'हॉस्टल लॉगिन', 'मालिक लॉगिन', 'hostel', 'owner', 'हॉस्टल', 'ओनर', 'मालिक'];
+    return {
+      patterns,
+      description: `Login as ${account.label}`,
+      handler: () => { void localDemoLoginRef.current(account); },
+    };
+  }), []);
+  useVoiceCommands(demoVoiceCommands);
 
   return (
     <div className="min-h-screen bg-[#F8F7FC] flex flex-col justify-center items-center p-4">
@@ -337,12 +385,9 @@ export default function LoginPage() {
                     // Auto-advance when 10 digits are entered
                     if (val.length === 10 && isValidIndianMobile(val)) {
                       stopVoiceInput();
-                      navigate('/verify-otp', {
-                        state: {
-                          phone: val,
-                          lang: voiceLang === 'hi-IN' ? 'hi' : 'en',
-                          from: location.state?.from?.pathname,
-                        },
+                      openOtpVerification(val, {
+                        lang: voiceLang === 'hi-IN' ? 'hi' : 'en',
+                        from: location.state?.from?.pathname,
                       });
                     }
                   }}
@@ -443,6 +488,29 @@ export default function LoginPage() {
         )}
 
 
+
+        {loginMode === 'password' && LOCAL_DEMO_ACCOUNTS.length > 0 && (
+          <div className="mt-4 rounded-2xl border border-[#E6E6FA] bg-[#F8F7FC] p-3">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[#666666]">
+              Demo account autofill
+            </p>
+            <p className="mb-2 text-[11px] text-[#888888]">
+              Or use the bottom-right mic and say “Admin”, “Student”, or “Hostel login”.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {LOCAL_DEMO_ACCOUNTS.map((account) => (
+                <button
+                  key={account.label}
+                  type="button"
+                  onClick={() => fillLocalDemoAccount(account)}
+                  className="rounded-xl border border-[#E6E6FA] bg-white px-2 py-2 text-xs font-bold text-[#20002E] hover:border-[#FF4B2B] hover:text-[#FF4B2B]"
+                >
+                  {account.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <p className="mt-6 text-center text-sm text-[#888888]">
           New to HostelSaathi?{' '}

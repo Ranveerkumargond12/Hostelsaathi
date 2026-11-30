@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Home, Compass, Heart, CalendarCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getDashboardPath } from '../utils/authorization';
 
 export default function MobileBottomNav() {
   const location = useLocation();
@@ -13,13 +14,7 @@ export default function MobileBottomNav() {
     { to: '/saved-hostels', icon: Heart, label: 'Saved' },
     { to: '/my-bookings', icon: CalendarCheck, label: 'Bookings' },
     {
-      to: user
-        ? user.role === 'admin'
-          ? '/admin'
-          : user.role === 'owner'
-          ? '/owner'
-          : '/dashboard'
-        : '/login',
+      to: user ? getDashboardPath(user) : '/login',
       icon: User,
       label: user ? 'Account' : 'Login',
     },

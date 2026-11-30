@@ -22,7 +22,7 @@ $existing = $check->fetch();
 if (!$existing) {
     jsonResponse(['success' => false, 'message' => 'Hostel not found.'], 404);
 }
-if ($user['role'] !== 'admin' && (int) $existing['owner_id'] !== $user['id']) {
+if (!isAdminUser($user) && (int) $existing['owner_id'] !== $user['id']) {
     jsonResponse(['success' => false, 'message' => 'You can only delete your own hostels.'], 403);
 }
 

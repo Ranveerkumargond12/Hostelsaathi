@@ -27,8 +27,8 @@ export default function ExplorePage() {
     gender: searchParams.get('gender') || '',
     room_type: searchParams.get('room_type') || '',
     max_price: searchParams.get('max_price') || '',
-    min_rating: searchParams.get('min_rating') || '',
     available_only: searchParams.get('available_only') === '1',
+    include_unavailable: searchParams.get('include_unavailable') === '1',
     facilities: searchParams.get('facilities') ? searchParams.get('facilities').split(',') : [],
     sort: searchParams.get('sort') || 'recent',
   });
@@ -80,7 +80,6 @@ export default function ExplorePage() {
   }));
 
   const extractCardIndex = (lower) => {
-    if (/(star|rating|स्टार|रेटिंग)/i.test(lower)) return -1;
     const wordMap = [
       [/\b(first|1st|pehla|pahla|पहला)\b/i, 1],
       [/\b(second|2nd|doosra|dusra|दूसरा)\b/i, 2],
@@ -142,13 +141,10 @@ export default function ExplorePage() {
     // Sort
     { patterns: ['low price', 'sasta', 'kam daam', 'price low', 'सस्ता'], handler: () => setFilters((f) => ({ ...f, sort: 'price_asc' })), description: 'Sort: Low Price' },
     { patterns: ['high price', 'mehenga', 'price high', 'महंगा'], handler: () => setFilters((f) => ({ ...f, sort: 'price_desc' })), description: 'Sort: High Price' },
-    { patterns: ['top rated', 'best rated', 'highest rating', 'best hostel', 'टॉप'], handler: () => setFilters((f) => ({ ...f, sort: 'rating' })), description: 'Sort: Top Rated' },
     { patterns: ['recent', 'naya', 'latest', 'नया'], handler: () => setFilters((f) => ({ ...f, sort: 'recent' })), description: 'Sort: Recent' },
-    // Rating
-    { patterns: ['four star', '4 star', '4 rating', 'char star', 'चार स्टार'], handler: () => setFilters((f) => ({ ...f, min_rating: '4' })), description: 'Min 4 Stars' },
-    { patterns: ['four point five', '4.5 star', 'saadhe char', 'साढ़े चार'], handler: () => setFilters((f) => ({ ...f, min_rating: '4.5' })), description: 'Min 4.5 Stars' },
     // Available beds
-    { patterns: ['available', 'bed available', 'khali', 'खाली'], handler: () => setFilters((f) => ({ ...f, available_only: !f.available_only })), description: 'Available Beds' },
+    { patterns: ['available', 'bed available', 'khali', 'खाली'], handler: () => setFilters((f) => ({ ...f, available_only: false, include_unavailable: false })), description: 'Available Beds' },
+    { patterns: ['show unavailable', 'show booked', 'unavailable hostels'], handler: () => setFilters((f) => ({ ...f, include_unavailable: true, available_only: false })), description: 'Show Unavailable' },
     // Reset
     { patterns: ['reset', 'clear', 'sab hatao', 'filter hatao', 'रिसेट', 'क्लियर'], handler: () => resetFilters(), description: 'Reset Filters' },
     // Open any result by number (1st, 2nd, 3rd, 4th, ... Nth)
@@ -177,8 +173,8 @@ export default function ExplorePage() {
       if (activeFilters.gender) params.set('gender', activeFilters.gender);
       if (activeFilters.room_type) params.set('room_type', activeFilters.room_type);
       if (activeFilters.max_price) params.set('max_price', activeFilters.max_price);
-      if (activeFilters.min_rating) params.set('min_rating', activeFilters.min_rating);
       if (activeFilters.available_only) params.set('available_only', '1');
+      if (activeFilters.include_unavailable) params.set('include_unavailable', '1');
       if (activeFilters.facilities.length > 0) params.set('facilities', activeFilters.facilities.join(','));
       if (activeFilters.sort) params.set('sort', activeFilters.sort);
 
@@ -223,8 +219,8 @@ export default function ExplorePage() {
       gender: '',
       room_type: '',
       max_price: '',
-      min_rating: '',
       available_only: false,
+      include_unavailable: false,
       facilities: [],
       sort: 'recent',
     };
@@ -287,7 +283,6 @@ export default function ExplorePage() {
               <option value="recent">Recently Added</option>
               <option value="price_asc">Price: Low to High</option>
               <option value="price_desc">Price: High to Low</option>
-              <option value="rating">Highest Rated</option>
             </select>
           </div>
         </div>
@@ -384,27 +379,18 @@ export default function ExplorePage() {
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-[#20002E] mb-1.5">Min Rating</label>
-              <select
-                value={filters.min_rating}
-                onChange={(e) => setFilters({ ...filters, min_rating: e.target.value })}
-                className="w-full rounded-xl bg-[#F8F7FC] border border-[#E6E6FA] px-3 py-2.5 text-sm"
-              >
-                <option value="">Any Rating</option>
-                <option value="4">4.0+ Stars</option>
-                <option value="4.5">4.5+ Stars</option>
-              </select>
-            </div>
-
             <label className="flex items-center gap-2 text-xs font-bold text-[#20002E] cursor-pointer">
               <input
                 type="checkbox"
-                checked={filters.available_only}
-                onChange={(e) => setFilters({ ...filters, available_only: e.target.checked })}
+                checked={filters.include_unavailable}
+                onChange={(e) => setFilters((prev) => ({
+                  ...prev,
+                  include_unavailable: e.target.checked,
+                  available_only: e.target.checked ? false : prev.available_only,
+                }))}
                 className="accent-[#FF4B2B] w-4 h-4"
               />
-              Available Beds Only
+              Show unavailable hostels
             </label>
 
             <div>

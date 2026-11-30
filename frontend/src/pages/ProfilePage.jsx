@@ -8,7 +8,7 @@ import { useVoiceCommands } from '../context/VoiceCommandContext';
 
 export default function ProfilePage() {
   const { user, setUser } = useAuth();
-  const { languages, setLanguage } = useLanguage();
+  const { languages, setLanguage, t } = useLanguage();
   const { showToast } = useToast();
 
   const [fullName, setFullName] = useState(user?.full_name || '');
@@ -86,9 +86,9 @@ export default function ProfilePage() {
     <MainLayout>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 md:grid-cols-2 gap-8">
         <form onSubmit={handleProfileSave} className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E6E6FA] shadow-card space-y-4">
-          <h2 className="text-xl font-extrabold text-[#20002E]">Profile Information</h2>
+          <h2 className="text-xl font-extrabold text-[#20002E]">{t('profile.information')}</h2>
           <div>
-            <label className="block text-xs font-bold text-[#20002E] mb-1">Full Name</label>
+            <label className="block text-xs font-bold text-[#20002E] mb-1">{t('profile.fullName')}</label>
             <input
               type="text"
               required
@@ -98,7 +98,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#20002E] mb-1">Email (Read-only)</label>
+            <label className="block text-xs font-bold text-[#20002E] mb-1">{t('profile.emailReadonly')}</label>
             <input
               type="email"
               disabled
@@ -107,7 +107,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#20002E] mb-1">Mobile Number</label>
+            <label className="block text-xs font-bold text-[#20002E] mb-1">{t('profile.mobile')}</label>
             <input
               type="tel"
               required
@@ -117,7 +117,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#20002E] mb-1">Preferred Language</label>
+            <label className="block text-xs font-bold text-[#20002E] mb-1">{t('profile.preferredLanguage')}</label>
             <select
               value={prefLang}
               onChange={(e) => setPrefLang(e.target.value)}
@@ -133,14 +133,14 @@ export default function ProfilePage() {
             disabled={savingProfile}
             className="w-full py-3 rounded-full bg-[#FF4B2B] text-white font-bold text-sm shadow-orange-glow disabled:opacity-60"
           >
-            {savingProfile ? 'Saving...' : 'Save Changes'}
+            {savingProfile ? t('profile.saving') : t('profile.saveChanges')}
           </button>
         </form>
 
         <form onSubmit={handlePasswordChange} className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E6E6FA] shadow-card space-y-4 h-fit">
-          <h2 className="text-xl font-extrabold text-[#20002E]">Change Password</h2>
+          <h2 className="text-xl font-extrabold text-[#20002E]">{t('profile.changePassword')}</h2>
           <div>
-            <label className="block text-xs font-bold text-[#20002E] mb-1">Current Password</label>
+            <label className="block text-xs font-bold text-[#20002E] mb-1">{t('profile.currentPassword')}</label>
             <input
               type="password"
               required
@@ -150,7 +150,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#20002E] mb-1">New Password</label>
+            <label className="block text-xs font-bold text-[#20002E] mb-1">{t('profile.newPassword')}</label>
             <input
               type="password"
               required
@@ -165,7 +165,7 @@ export default function ProfilePage() {
             disabled={savingPassword}
             className="w-full py-3 rounded-full bg-[#20002E] text-white font-bold text-sm hover:bg-[#35004d] disabled:opacity-60"
           >
-            {savingPassword ? 'Updating...' : 'Update Password'}
+            {savingPassword ? t('profile.updating') : t('profile.updatePassword')}
           </button>
         </form>
       </div>

@@ -22,7 +22,7 @@ $existing = $check->fetch();
 if (!$existing) {
     jsonResponse(['success' => false, 'message' => 'Hostel not found.'], 404);
 }
-if ($user['role'] !== 'admin' && (int) $existing['owner_id'] !== $user['id']) {
+if (!isAdminUser($user) && (int) $existing['owner_id'] !== $user['id']) {
     jsonResponse(['success' => false, 'message' => 'You can only update your own hostels.'], 403);
 }
 
@@ -34,23 +34,37 @@ $description  = sanitizeText($data['description'] ?? '');
 $genderType   = sanitizeText($data['gender_type'] ?? 'boys');
 $monthlyRent  = (float) ($data['monthly_rent'] ?? 0);
 $contactPhone = preg_replace('/[^0-9+]/', '', sanitizeText($data['contact_phone'] ?? ''));
+$propertyType = sanitizeText($data['property_type'] ?? 'hostel');
+$contactPerson = sanitizeText($data['contact_person_name'] ?? '');
+$alternateContactPhone = preg_replace('/[^0-9+]/', '', sanitizeText($data['alternate_contact_phone'] ?? ''));
+$contactEmail = sanitizeText($data['contact_email'] ?? '');
+$country = sanitizeText($data['country'] ?? 'India');
+$state = sanitizeText($data['state'] ?? '');
+$nearbyLandmark = sanitizeText($data['nearby_landmark'] ?? '');
 $nearbyCol    = sanitizeText($data['nearby_college'] ?? '');
 $distCol      = sanitizeText($data['distance_from_college'] ?? '');
 $nearbyTrans  = sanitizeText($data['nearby_transport'] ?? '');
 $rules        = sanitizeText($data['hostel_rules'] ?? '');
 $availability = isset($data['availability']) ? (int) (bool) $data['availability'] : 1;
 
+if (!in_array($propertyType, ['hostel', 'hotel', 'pg', 'apartment', 'flat'], true)) {
+    $propertyType = 'hostel';
+}
+
 $stmt = $pdo->prepare("
     UPDATE hostels SET
         hostel_name = ?, city = ?, locality = ?, address = ?, description = ?,
-        gender_type = ?, monthly_rent = ?, contact_phone = ?,
+        gender_type = ?, monthly_rent = ?, contact_phone = ?, property_type = ?,
+        contact_person_name = ?, alternate_contact_phone = ?, contact_email = ?,
+        country = ?, state = ?, nearby_landmark = ?,
         nearby_college = ?, distance_from_college = ?, nearby_transport = ?,
         hostel_rules = ?, availability = ?
     WHERE id = ?
 ");
 $stmt->execute([
     $hostelName, $city, $locality, $address, $description,
-    $genderType, $monthlyRent, $contactPhone,
+    $genderType, $monthlyRent, $contactPhone, $propertyType,
+    $contactPerson, $alternateContactPhone, $contactEmail, $country, $state, $nearbyLandmark,
     $nearbyCol, $distCol, $nearbyTrans, $rules, $availability, $hostelId
 ]);
 

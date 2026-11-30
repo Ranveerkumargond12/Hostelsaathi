@@ -1,4 +1,4 @@
--- ============================================================================
+﻿-- ============================================================================
 -- HostelSaathi Production MySQL Migration (Hostinger Shared Hosting)
 -- Generated: 2026-11-28 19:29:04
 -- Includes: All 22 tables, 26 foreign keys, Phase 7 composite indexes,
@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS `bookings` (
   `check_in` date NOT NULL,
   `check_out` date DEFAULT NULL,
   `number_of_beds` int unsigned NOT NULL DEFAULT '1',
+  `number_of_rooms` int unsigned NOT NULL DEFAULT '1',
+  `inventory_reserved` tinyint(1) NOT NULL DEFAULT '0',
   `total_amount` decimal(10,2) NOT NULL DEFAULT '0.00',
   `special_requirements` text COLLATE utf8mb4_unicode_ci,
   `contact_phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -218,6 +220,13 @@ CREATE TABLE IF NOT EXISTS `hostels` (
   `gender_type` enum('boys','girls','co-living') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'boys',
   `monthly_rent` decimal(10,2) NOT NULL,
   `contact_phone` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `property_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'hostel',
+  `contact_person_name` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `alternate_contact_phone` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `contact_email` varchar(160) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `country` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'India',
+  `state` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `nearby_landmark` varchar(180) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `nearby_college` varchar(180) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `distance_from_college` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `nearby_transport` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -489,6 +498,9 @@ CREATE TABLE IF NOT EXISTS `rooms` (
   `furnishing` enum('Furnished','Semi-furnished','Unfurnished') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Furnished',
   `description` text COLLATE utf8mb4_unicode_ci,
   `facilities` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `is_published` tinyint(1) NOT NULL DEFAULT '1',
+  `is_archived` tinyint(1) NOT NULL DEFAULT '0',
+  `is_available` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_rooms_hostel` (`hostel_id`),
@@ -499,6 +511,21 @@ CREATE TABLE IF NOT EXISTS `rooms` (
   CONSTRAINT `fk_rooms_hostel` FOREIGN KEY (`hostel_id`) REFERENCES `hostels` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `room_images`
+--
+
+CREATE TABLE IF NOT EXISTS `room_images` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `room_id` int unsigned NOT NULL,
+  `image_path` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `is_primary` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_room_images_room` (`room_id`),
+  CONSTRAINT `fk_room_images_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Table structure for table `users`
@@ -609,3 +636,6 @@ INSERT IGNORE INTO `platform_settings` VALUES (1,'commission_percentage','10.00'
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-11-28 13:59:05
+
+
+

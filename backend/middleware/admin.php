@@ -7,7 +7,7 @@ require_once __DIR__ . '/auth.php';
 function requireAdmin(): array
 {
     $user = requireAuth();
-    if ($user['role'] !== 'admin') {
+    if (!isAdminUser($user)) {
         jsonResponse(['success' => false, 'message' => 'Access denied. Admin privileges required.'], 403);
     }
     return $user;

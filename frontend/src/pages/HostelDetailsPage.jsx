@@ -3,7 +3,6 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
   MapPin,
-  Star,
   Heart,
   GraduationCap,
   Bus,
@@ -35,20 +34,16 @@ export default function HostelDetailsPage() {
   const [isFavorite, setIsFavorite] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [showUnavailableRooms, setShowUnavailableRooms] = useState(false);
 
   // Booking form state
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [checkIn, setCheckIn] = useState('');
-  const [checkOut, setCheckOut] = useState('');
-  const [beds, setBeds] = useState(1);
+  const [roomCount, setRoomCount] = useState(1);
   const [requirements, setRequirements] = useState('');
   const [contactPhone, setContactPhone] = useState(user?.phone || '');
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
 
-  // Review state
-  const [rating, setRating] = useState(5);
-  const [reviewText, setReviewText] = useState('');
-  const [reviewSubmitting, setReviewSubmitting] = useState(false);
 
   const loadDetails = useCallback(async () => {
     setLoading(true);
@@ -58,8 +53,10 @@ export default function HostelDetailsPage() {
         setHostel(res.data.hostel);
         setSimilar(res.data.similar || []);
         setIsFavorite(Boolean(res.data.is_favorite));
-        if (res.data.hostel.rooms?.length > 0) {
-          setSelectedRoomId(String(res.data.hostel.rooms[0].id));
+        const listedRooms = (res.data.hostel.rooms || []).filter((room) => Number(room.is_available ?? 1) === 1);
+        if (listedRooms.length > 0) {
+          const firstAvailable = listedRooms.find((room) => Number(room.available_beds) > 0);
+          setSelectedRoomId(String((firstAvailable || listedRooms[0]).id));
         }
       }
     } catch {
@@ -77,8 +74,22 @@ export default function HostelDetailsPage() {
     if (user?.phone) setContactPhone(user.phone);
   }, [user]);
 
+  const listedRooms = (hostel?.rooms || []).filter((room) => Number(room.is_available ?? 1) === 1);
+  const availableRooms = listedRooms.filter((room) => Number(room.available_beds) > 0);
+  const unavailableRooms = listedRooms.filter((room) => Number(room.available_beds) <= 0);
+  const visibleRooms = showUnavailableRooms ? listedRooms : availableRooms;
   const selectedRoom =
-    hostel?.rooms?.find((r) => String(r.id) === String(selectedRoomId)) || hostel?.rooms?.[0];
+    availableRooms.find((room) => String(room.id) === String(selectedRoomId)) ||
+    (availableRooms.length ? availableRooms[0] : unavailableRooms.find((room) => String(room.id) === String(selectedRoomId)) || unavailableRooms[0]);
+
+  useEffect(() => {
+    const maxRooms = Math.max(1, Number(selectedRoom?.available_beds || 0));
+    setRoomCount((current) => Math.min(Math.max(1, Number(current) || 1), maxRooms));
+  }, [selectedRoom?.id, selectedRoom?.available_beds]);
+
+  useEffect(() => {
+    setActiveImage(0);
+  }, [selectedRoomId]);
 
   const getRelativeDate = (daysAhead) => {
     const d = new Date();
@@ -108,7 +119,7 @@ export default function HostelDetailsPage() {
       },
       description: 'Prev Photo',
     },
-    ...(hostel?.rooms || []).map((r, idx) => ({
+    ...listedRooms.map((r, idx) => ({
       patterns: [r.room_type.toLowerCase(), r.room_type.split(' ')[0].toLowerCase(), `room ${idx + 1}`, `kamra ${idx + 1}`],
       handler: () => { setSelectedRoomId(String(r.id)); showToast(`Selected ${r.room_type}`, 'info'); },
       description: r.room_type,
@@ -131,21 +142,21 @@ export default function HostelDetailsPage() {
       hiddenFromPanel: true,
     },
     {
-      patterns: ['1 bed', 'one bed', 'ek bed', 'एक बेड'],
-      handler: () => setBeds(1),
-      description: '1 Bed',
+      patterns: ['1 room', 'one room', 'ek room', 'एक कमरा'],
+      handler: () => setRoomCount(1),
+      description: '1 Room',
       hiddenFromPanel: true,
     },
     {
-      patterns: ['2 bed', 'two bed', 'do bed', 'दो बेड'],
-      handler: () => setBeds(2),
-      description: '2 Beds',
+      patterns: ['2 rooms', 'two rooms', 'do rooms', 'दो कमरे'],
+      handler: () => setRoomCount(Math.min(2, Math.max(1, Number(selectedRoom?.available_beds || 0)))),
+      description: '2 Rooms',
       hiddenFromPanel: true,
     },
     {
-      patterns: ['3 bed', 'three bed', 'teen bed', 'तीन बेड'],
-      handler: () => setBeds(3),
-      description: '3 Beds',
+      patterns: ['3 rooms', 'three rooms', 'teen rooms', 'तीन कमरे'],
+      handler: () => setRoomCount(Math.min(3, Math.max(1, Number(selectedRoom?.available_beds || 0)))),
+      description: '3 Rooms',
       hiddenFromPanel: true,
     },
     {
@@ -208,8 +219,7 @@ export default function HostelDetailsPage() {
         hostel_id: hostel.id,
         room_id: selectedRoom.id,
         check_in: checkIn,
-        check_out: checkOut,
-        number_of_beds: Number(beds),
+        number_of_rooms: Number(roomCount),
         special_requirements: requirements,
         contact_phone: contactPhone,
       });
@@ -221,31 +231,6 @@ export default function HostelDetailsPage() {
       showToast(err.response?.data?.message || 'Booking request failed.', 'error');
     } finally {
       setBookingSubmitting(false);
-    }
-  };
-
-  const handleReviewSubmit = async (e) => {
-    e.preventDefault();
-    if (!user) {
-      navigate('/login');
-      return;
-    }
-    setReviewSubmitting(true);
-    try {
-      const res = await api.post('/reviews/create.php', {
-        hostel_id: hostel.id,
-        rating,
-        review_text: reviewText,
-      });
-      if (res.data.success) {
-        showToast('Review submitted!', 'success');
-        setReviewText('');
-        loadDetails();
-      }
-    } catch (err) {
-      showToast(err.response?.data?.message || 'Could not submit review.', 'error');
-    } finally {
-      setReviewSubmitting(false);
     }
   };
 
@@ -272,8 +257,10 @@ export default function HostelDetailsPage() {
     );
   }
 
-  const images = hostel.images?.length
-    ? hostel.images
+  const images = selectedRoom?.images?.length
+    ? selectedRoom.images
+    : hostel.images?.length
+      ? hostel.images
     : [{ id: 0, image_path: '' }];
 
   return (
@@ -315,11 +302,6 @@ export default function HostelDetailsPage() {
                 <MapPin className="w-4 h-4 text-[#FF4B2B]" />
                 {hostel.address}
               </p>
-            </div>
-            <div className="flex items-center gap-2 bg-white/15 backdrop-blur px-4 py-2 rounded-2xl w-fit">
-              <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
-              <span className="font-extrabold text-lg">{Number(hostel.avg_rating || 4.5).toFixed(1)}</span>
-              <span className="text-xs text-purple-200">({hostel.review_count} reviews)</span>
             </div>
           </div>
         </div>
@@ -386,9 +368,22 @@ export default function HostelDetailsPage() {
 
             {/* Rooms List */}
             <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-card border border-[#E6E6FA]">
-              <h2 className="text-xl font-extrabold text-[#20002E] mb-4">Available Room Types</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-xl font-extrabold text-[#20002E]">Available Room Types</h2>
+                {unavailableRooms.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowUnavailableRooms((shown) => !shown)}
+                    className="px-4 py-2 rounded-full border border-[#E6E6FA] bg-[#F8F7FC] text-sm font-bold text-[#20002E] hover:border-[#FF4B2B] transition"
+                  >
+                    {showUnavailableRooms ? 'Hide unavailable' : `Show unavailable (${unavailableRooms.length})`}
+                  </button>
+                )}
+              </div>
               <div className="space-y-4">
-                {(hostel.rooms || []).map((rm) => (
+                {visibleRooms.length === 0 ? (
+                  <p className="rounded-2xl bg-[#F8F7FC] p-5 text-sm text-[#888888]">{listedRooms.length === 0 ? "No rooms are currently listed." : 'No rooms are currently available. Use ?Show unavailable? to view fully booked rooms.'}</p>
+                ) : visibleRooms.map((rm) => (
                   <div
                     key={rm.id}
                     className={`p-5 rounded-2xl border-2 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
@@ -398,6 +393,7 @@ export default function HostelDetailsPage() {
                     }`}
                   >
                     <div>
+                      {rm.primary_image && <img src={getAssetUrl(rm.primary_image)} alt={`${rm.room_type} room`} className="mb-3 h-36 w-full rounded-xl object-cover sm:w-56" />}
                       <div className="flex items-center gap-2">
                         <h3 className="font-bold text-[#20002E] text-base">{rm.room_type}</h3>
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white border border-[#E6E6FA] text-[#20002E]">
@@ -408,10 +404,12 @@ export default function HostelDetailsPage() {
                         </span>
                       </div>
                       <p className="text-xs text-[#888888] mt-1">{rm.description}</p>
+                      {rm.facilities && <p className="mt-1 text-xs font-semibold text-[#555]">Room facilities: {rm.facilities}</p>}
+                      {rm.images?.length > 1 && <div className="mt-2 flex gap-2">{rm.images.slice(1).map((image) => <img key={image.id} src={getAssetUrl(image.image_path)} alt={`${rm.room_type} room`} className="h-12 w-12 rounded-lg object-cover" />)}</div>}
                       <div className="flex items-center gap-4 mt-2 text-xs font-semibold text-[#333333]">
                         <span className="flex items-center gap-1">
                           <BedDouble className="w-4 h-4 text-[#FF4B2B]" />
-                          {rm.available_beds} / {rm.capacity} beds available
+                          Max {rm.capacity} people per room &bull; {rm.available_beds} rooms available
                         </span>
                         {Number(rm.attached_bathroom) === 1 && (
                           <span className="flex items-center gap-1 text-emerald-700">
@@ -434,10 +432,11 @@ export default function HostelDetailsPage() {
                         </Link>
                         <button
                           type="button"
+                          disabled={Number(rm.available_beds) <= 0}
                           onClick={() => setSelectedRoomId(String(rm.id))}
-                          className="px-4 py-2 rounded-full bg-[#20002E] text-white text-xs font-bold hover:bg-[#FF4B2B] transition"
+                          className="px-4 py-2 rounded-full bg-[#20002E] text-white text-xs font-bold hover:bg-[#FF4B2B] transition disabled:cursor-not-allowed disabled:bg-gray-300 disabled:hover:bg-gray-300"
                         >
-                          Select
+                          {Number(rm.available_beds) > 0 ? 'Select' : 'Fully Booked'}
                         </button>
                       </div>
                     </div>
@@ -457,68 +456,6 @@ export default function HostelDetailsPage() {
               </div>
             )}
 
-            {/* Reviews */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-card border border-[#E6E6FA]">
-              <h2 className="text-xl font-extrabold text-[#20002E] mb-4">
-                Student Reviews ({hostel.reviews?.length || 0})
-              </h2>
-
-              <div className="space-y-4 mb-6">
-                {hostel.reviews?.length === 0 ? (
-                  <p className="text-sm text-[#888888]">No reviews yet.</p>
-                ) : (
-                  hostel.reviews.map((rev) => (
-                    <div key={rev.id} className="p-4 rounded-2xl bg-[#F8F7FC]">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-sm text-[#20002E]">{rev.full_name}</span>
-                        <span className="flex items-center gap-1 text-xs font-bold text-amber-600">
-                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                          {rev.rating}/5
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#333333]">{rev.review_text}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {user && (
-                <form onSubmit={handleReviewSubmit} className="border-t border-[#E6E6FA] pt-5 space-y-3">
-                  <h3 className="text-sm font-bold text-[#20002E]">Write a Verified Review</h3>
-                  <div className="flex items-center gap-2">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setRating(star)}
-                        className="p-1"
-                      >
-                        <Star
-                          className={`w-5 h-5 ${
-                            star <= rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                  <textarea
-                    rows={3}
-                    required
-                    value={reviewText}
-                    onChange={(e) => setReviewText(e.target.value)}
-                    placeholder="Share your experience (available for residents with an approved booking)..."
-                    className="w-full rounded-2xl bg-[#F8F7FC] border border-[#E6E6FA] p-3 text-sm focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={reviewSubmitting}
-                    className="px-5 py-2.5 rounded-full bg-[#20002E] text-white text-xs font-bold hover:bg-[#35004d]"
-                  >
-                    {reviewSubmitting ? 'Submitting...' : 'Submit Review'}
-                  </button>
-                </form>
-              )}
-            </div>
           </div>
 
           {/* Right Prominent Orange Booking Panel (Screen 3 inspired) */}
@@ -536,10 +473,13 @@ export default function HostelDetailsPage() {
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-white/80 font-semibold">{t('booking.availableBeds')}</p>
-                  <p className="text-xl font-extrabold">{selectedRoom?.available_beds ?? 0}</p>
+                  <p className="text-xl font-extrabold">{selectedRoom?.capacity ?? 0}</p>
                 </div>
               </div>
 
+              <p className="text-xs font-semibold text-white/90 mb-4">
+                {roomCount} {roomCount === 1 ? 'room' : 'rooms'} · ₹{(Number(selectedRoom?.price || 0) * Number(roomCount)).toLocaleString('en-IN')}/mo total
+              </p>
               <form onSubmit={handleBooking} className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-bold mb-1 text-white/90">
@@ -550,52 +490,40 @@ export default function HostelDetailsPage() {
                     onChange={(e) => setSelectedRoomId(e.target.value)}
                     className="w-full rounded-2xl bg-white text-[#20002E] px-3.5 py-2.5 text-sm font-bold focus:outline-none"
                   >
-                    {(hostel.rooms || []).map((rm) => (
+                    {(availableRooms.length ? availableRooms : unavailableRooms.slice(0, 1)).map((rm) => (
                       <option key={rm.id} value={rm.id}>
-                        {rm.room_type} — ₹{Number(rm.price).toLocaleString('en-IN')} ({rm.available_beds} left)
+                        {rm.room_type} — ₹{Number(rm.price).toLocaleString('en-IN')}/mo room (max {rm.capacity} people)
                       </option>
                     ))}
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold mb-1 text-white/90 flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5" />
-                      {t('booking.checkIn')}
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      min={new Date().toISOString().split('T')[0]}
-                      value={checkIn}
-                      onChange={(e) => setCheckIn(e.target.value)}
-                      className="w-full rounded-2xl bg-white text-[#20002E] px-3 py-2.5 text-xs font-semibold focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold mb-1 text-white/90">Check-out (Opt.)</label>
-                    <input
-                      type="date"
-                      min={checkIn || new Date().toISOString().split('T')[0]}
-                      value={checkOut}
-                      onChange={(e) => setCheckOut(e.target.value)}
-                      className="w-full rounded-2xl bg-white text-[#20002E] px-3 py-2.5 text-xs font-semibold focus:outline-none"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1 text-white/90 flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5" />
+                    {t('booking.checkIn')}
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min={new Date().toISOString().split('T')[0]}
+                    value={checkIn}
+                    onChange={(e) => setCheckIn(e.target.value)}
+                    className="w-full rounded-2xl bg-white text-[#20002E] px-3 py-2.5 text-xs font-semibold focus:outline-none"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold mb-1 text-white/90">
-                      {t('booking.bedsCount')}
+                      Number of Rooms (max {selectedRoom?.available_beds || 0})
                     </label>
                     <input
                       type="number"
                       min={1}
                       max={Math.max(1, Number(selectedRoom?.available_beds || 1))}
-                      value={beds}
-                      onChange={(e) => setBeds(e.target.value)}
+                      value={roomCount}
+                      onChange={(e) => setRoomCount(Math.min(Math.max(1, Number(e.target.value) || 1), Number(selectedRoom?.available_beds || 0)))}
                       className="w-full rounded-2xl bg-white text-[#20002E] px-3.5 py-2.5 text-sm font-bold focus:outline-none"
                     />
                   </div>

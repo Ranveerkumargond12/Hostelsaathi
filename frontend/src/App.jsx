@@ -91,8 +91,8 @@ export default function App() {
         <AuthProvider>
           <VoiceCommandProvider>
           <BrowserRouter>
-            <VoiceNavigator />
             <ErrorBoundary>
+            <VoiceNavigator />
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 {/* Public Routes */}
@@ -120,6 +120,7 @@ export default function App() {
                 {/* Hostel Owner Routes */}
                 <Route path="/owner"                element={<ProtectedRoute allowedRoles={['owner', 'admin']}><OwnerDashboard /></ProtectedRoute>} />
                 <Route path="/owner/add-hostel"     element={<ProtectedRoute allowedRoles={['owner', 'admin']}><AddHostelPage /></ProtectedRoute>} />
+                <Route path="/owner/create-hostel"  element={<ProtectedRoute allowedRoles={['owner', 'admin']}><AddHostelPage /></ProtectedRoute>} />
                 <Route path="/owner/manage-hostels" element={<ProtectedRoute allowedRoles={['owner', 'admin']}><ManageHostelsPage /></ProtectedRoute>} />
                 <Route path="/owner/manage-rooms"   element={<ProtectedRoute allowedRoles={['owner', 'admin']}><ManageRoomsPage /></ProtectedRoute>} />
                 <Route path="/owner/booking-requests" element={<ProtectedRoute allowedRoles={['owner', 'admin']}><BookingRequestsPage /></ProtectedRoute>} />

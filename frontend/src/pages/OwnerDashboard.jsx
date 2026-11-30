@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2, BedDouble, Clock, CheckCircle2, PlusCircle, IndianRupee, Wallet, Trash2 } from 'lucide-react';
+import { BedDouble, Clock, CheckCircle2, PlusCircle, IndianRupee, Wallet, Trash2 } from 'lucide-react';
 import MainLayout from '../layouts/MainLayout';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
@@ -10,6 +10,7 @@ export default function OwnerDashboard() {
   const [stats, setStats] = useState({});
   const [hostels, setHostels] = useState([]);
   const [earnings, setEarnings] = useState({});
+  const addRoomPath = hostels.length ? '/owner/manage-rooms' : '/owner/create-hostel';
   const [payouts, setPayouts] = useState([]);
 
   const loadDashboard = useCallback(() => {
@@ -53,18 +54,17 @@ export default function OwnerDashboard() {
             <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Manage Your Properties</h1>
           </div>
           <Link
-            to="/owner/add-hostel"
+            to="/owner/create-hostel"
             className="px-6 py-3 rounded-full bg-[#FF4B2B] text-white font-bold text-sm shadow-orange-glow flex items-center gap-2 w-fit"
           >
-            <PlusCircle className="w-4 h-4" /> Add New Hostel
+            <PlusCircle className="w-4 h-4" /> Add Hostel
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {[
-            { label: 'Total Hostels', value: stats.total_hostels ?? 0, icon: Building2 },
             { label: 'Total Rooms', value: stats.total_rooms ?? 0, icon: BedDouble },
-            { label: 'Available Beds', value: stats.available_beds ?? 0, icon: BedDouble },
+            { label: 'Available Rooms', value: stats.available_beds ?? 0, icon: BedDouble },
             { label: 'Pending Bookings', value: stats.pending_bookings ?? 0, icon: Clock },
             { label: 'Approved Bookings', value: stats.approved_bookings ?? 0, icon: CheckCircle2 },
           ].map((s) => {
@@ -80,8 +80,8 @@ export default function OwnerDashboard() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <Link to="/owner/add-hostel" className="p-5 rounded-3xl bg-white border border-[#E6E6FA] hover:border-[#FF4B2B] font-bold text-sm text-[#20002E]">
-            + Add Hostel Listing
+          <Link to={addRoomPath} className="p-5 rounded-3xl bg-white border border-[#E6E6FA] hover:border-[#FF4B2B] font-bold text-sm text-[#20002E]">
+            + Add Room
           </Link>
           <Link to="/owner/manage-hostels" className="p-5 rounded-3xl bg-white border border-[#E6E6FA] hover:border-[#FF4B2B] font-bold text-sm text-[#20002E]">
             Manage Hostels ({hostels.length})
@@ -165,8 +165,8 @@ export default function OwnerDashboard() {
                     }`}>
                       {h.approval_status}
                     </span>
-                    <Link to="/owner/manage-rooms" className="text-xs font-bold text-[#FF4B2B] hover:underline">
-                      Rooms ({h.room_count})
+                    <Link to={`/owner/manage-rooms?hostel_id=${h.id}`} className="text-xs font-bold text-[#FF4B2B] hover:underline">
+                      Add / Manage Rooms ({h.room_count})
                     </Link>
                     <button
                       type="button"

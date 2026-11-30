@@ -16,8 +16,7 @@ export default function RoomDetailsPage() {
   const [hostel, setHostel] = useState(null);
   const [room, setRoom] = useState(null);
   const [checkIn, setCheckIn] = useState('');
-  const [checkOut, setCheckOut] = useState('');
-  const [beds, setBeds] = useState(1);
+  const [roomCount, setRoomCount] = useState(1);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -46,8 +45,7 @@ export default function RoomDetailsPage() {
         hostel_id: hostel.id,
         room_id: room.id,
         check_in: checkIn,
-        check_out: checkOut,
-        number_of_beds: Number(beds),
+        number_of_rooms: Number(roomCount),
         contact_phone: user.phone,
       });
       if (res.data.success) {
@@ -83,9 +81,9 @@ export default function RoomDetailsPage() {
       handler: () => { const dt = getRelativeDate(1); setCheckIn(dt); showToast(`Check-in: ${dt}`, 'info'); },
       description: 'Tomorrow',
     },
-    { patterns: ['1 bed', 'one bed', 'ek bed', 'एक बेड'], handler: () => setBeds(1), description: '1 Bed', hiddenFromPanel: true },
-    { patterns: ['2 bed', 'two bed', 'do bed', 'दो बेड'], handler: () => setBeds(2), description: '2 Beds', hiddenFromPanel: true },
-    { patterns: ['3 bed', 'three bed', 'teen bed', 'तीन बेड'], handler: () => setBeds(3), description: '3 Beds', hiddenFromPanel: true },
+    { patterns: ['1 room', 'one room', 'ek room', 'एक कमरा'], handler: () => setRoomCount(1), description: '1 Room', hiddenFromPanel: true },
+    { patterns: ['2 rooms', 'two rooms', 'do rooms', 'दो कमरे'], handler: () => setRoomCount(Math.min(2, Math.max(1, Number(room?.available_beds || 0)))), description: '2 Rooms', hiddenFromPanel: true },
+    { patterns: ['3 rooms', 'three rooms', 'teen rooms', 'तीन कमरे'], handler: () => setRoomCount(Math.min(3, Math.max(1, Number(room?.available_beds || 0)))), description: '3 Rooms', hiddenFromPanel: true },
     {
       patterns: ['book', 'book now', 'booking karo', 'बुक करो', 'बुक'],
       handler: () => {
@@ -137,10 +135,11 @@ export default function RoomDetailsPage() {
 
         <div className="bg-white rounded-3xl overflow-hidden shadow-card border border-[#E6E6FA]">
           <img
-            src={getAssetUrl(hostel.images?.[0]?.image_path)}
+            src={getAssetUrl(room.images?.[0]?.image_path || room.primary_image || hostel.images?.[0]?.image_path)}
             alt={room.room_type}
             className="w-full h-72 sm:h-96 object-cover"
           />
+          {room.images?.length > 1 && <div className="grid grid-cols-5 gap-2 p-4">{room.images.slice(0, 5).map((image) => <img key={image.id} src={getAssetUrl(image.image_path)} alt={`${room.room_type} room photo`} className="h-16 w-full rounded-xl object-cover sm:h-24" />)}</div>}
           <div className="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-7 space-y-4">
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#20002E]">{room.room_type}</h1>
@@ -149,12 +148,13 @@ export default function RoomDetailsPage() {
                 {hostel.hostel_name} &bull; {hostel.locality}, {hostel.city}
               </p>
               <p className="text-sm text-[#333333] leading-relaxed">{room.description}</p>
+              {room.facilities && <p className="text-sm text-[#555]"><strong>Room facilities:</strong> {room.facilities}</p>}
 
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <div className="p-3.5 rounded-2xl bg-[#F8F7FC] flex items-center gap-2.5">
                   <BedDouble className="w-5 h-5 text-[#FF4B2B]" />
                   <span className="text-xs font-bold text-[#20002E]">
-                    {room.available_beds} of {room.capacity} beds left
+                    Max {room.capacity} people per room ({room.available_beds} rooms available)
                   </span>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-[#F8F7FC] flex items-center gap-2.5">
@@ -177,9 +177,12 @@ export default function RoomDetailsPage() {
             </div>
 
             <div className="md:col-span-5 bg-[#FF4B2B] text-white rounded-3xl p-6 shadow-orange-glow">
-              <p className="text-xs uppercase font-bold text-white/80">Monthly Rent</p>
+              <p className="text-xs uppercase font-bold text-white/80">Monthly Room Rent</p>
               <p className="text-3xl font-extrabold mb-4">
                 ₹{Number(room.price).toLocaleString('en-IN')}<span className="text-sm font-normal">/mo</span>
+              </p>
+              <p className="text-xs font-semibold text-white/90 mb-4">
+                {roomCount} {roomCount === 1 ? 'room' : 'rooms'} · ₹{(Number(room.price) * Number(roomCount)).toLocaleString('en-IN')}/mo total
               </p>
               <form onSubmit={handleBook} className="space-y-3">
                 <div>
@@ -194,23 +197,13 @@ export default function RoomDetailsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold mb-1">Check-out Date (Optional)</label>
-                  <input
-                    type="date"
-                    min={checkIn || new Date().toISOString().split('T')[0]}
-                    value={checkOut}
-                    onChange={(e) => setCheckOut(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2 text-sm text-[#20002E] font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold mb-1">Beds</label>
+                  <label className="block text-xs font-bold mb-1">Number of Rooms (max {room.available_beds})</label>
                   <input
                     type="number"
                     min={1}
                     max={Math.max(1, Number(room.available_beds))}
-                    value={beds}
-                    onChange={(e) => setBeds(e.target.value)}
+                    value={roomCount}
+                    onChange={(e) => setRoomCount(Math.min(Math.max(1, Number(e.target.value) || 1), Number(room.available_beds)))}
                     className="w-full rounded-xl px-3 py-2 text-sm text-[#20002E] font-bold"
                   />
                 </div>
@@ -220,7 +213,7 @@ export default function RoomDetailsPage() {
                   className="w-full py-3 rounded-full bg-[#20002E] text-white font-bold text-sm hover:bg-[#35004d] transition disabled:opacity-50"
                 >
                   {Number(room.available_beds) <= 0
-                    ? 'No Beds Available'
+                    ? 'No Rooms Available'
                     : submitting
                       ? 'Submitting...'
                       : 'Request Booking'}

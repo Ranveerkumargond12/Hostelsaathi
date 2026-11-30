@@ -3,8 +3,10 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../utils/response.php';
 require_once __DIR__ . '/../../middleware/rate_limit.php';
+require_once __DIR__ . '/../../services/NotificationService.php';
 
 requireMethod('POST');
+verifyCsrfToken();
 
 // Rate limit: max 5 registrations per 10 minutes per IP
 rateLimitOrDeny('register', 5, 600);
@@ -19,7 +21,7 @@ $confirm  = (string) ($data['confirm_password'] ?? '');
 $role     = sanitizeText($data['role'] ?? 'student');
 $lang     = sanitizeText($data['preferred_language'] ?? 'en');
 
-$allowedRoles = ['student', 'professional', 'owner'];
+$allowedRoles = ['student', 'owner'];
 if (!in_array($role, $allowedRoles, true)) {
     $role = 'student';
 }
@@ -68,8 +70,11 @@ NotificationService::notifyAdmins(
 );
 
 session_regenerate_id(true);
-$_SESSION['user_id'] = $userId;
-$_SESSION['user_role'] = $role;
+$_SESSION['user_id']            = $userId;
+$_SESSION['user_role']          = $role;
+$_SESSION['last_activity']      = time();
+$_SESSION['session_created_at'] = time();
+$_SESSION['csrf_token']         = bin2hex(random_bytes(32));
 
 jsonResponse([
     'success' => true,

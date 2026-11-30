@@ -41,7 +41,7 @@ try {
         $pdo->rollBack();
         jsonResponse(['success' => false, 'message' => 'Payment order not found.'], 404);
     }
-    if ((int) $payment['user_id'] !== $user['id'] && $user['role'] !== 'admin') {
+    if ((int) $payment['user_id'] !== $user['id'] && !isAdminUser($user)) {
         $pdo->rollBack();
         jsonResponse(['success' => false, 'message' => 'Unauthorized for this payment order.'], 403);
     }

@@ -57,6 +57,13 @@ CREATE TABLE `hostels` (
   `gender_type` ENUM('boys', 'girls', 'co-living') NOT NULL DEFAULT 'boys',
   `monthly_rent` DECIMAL(10, 2) NOT NULL,
   `contact_phone` VARCHAR(20) NOT NULL,
+  `property_type` VARCHAR(20) NOT NULL DEFAULT 'hostel',
+  `contact_person_name` VARCHAR(120) DEFAULT NULL,
+  `alternate_contact_phone` VARCHAR(20) DEFAULT NULL,
+  `contact_email` VARCHAR(160) DEFAULT NULL,
+  `country` VARCHAR(80) NOT NULL DEFAULT 'India',
+  `state` VARCHAR(80) NOT NULL DEFAULT '',
+  `nearby_landmark` VARCHAR(180) DEFAULT NULL,
   `nearby_college` VARCHAR(180) DEFAULT NULL,
   `distance_from_college` VARCHAR(60) DEFAULT NULL,
   `nearby_transport` VARCHAR(200) DEFAULT NULL,
@@ -92,12 +99,29 @@ CREATE TABLE `rooms` (
   `furnishing` ENUM('Furnished', 'Semi-furnished', 'Unfurnished') NOT NULL DEFAULT 'Furnished',
   `description` TEXT DEFAULT NULL,
   `facilities` VARCHAR(500) DEFAULT NULL,
+  `is_published` TINYINT(1) NOT NULL DEFAULT 1,
+  `is_archived` TINYINT(1) NOT NULL DEFAULT 0,
+  `is_available` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_rooms_hostel` (`hostel_id`),
   KEY `idx_rooms_type` (`room_type`),
   KEY `idx_rooms_price` (`price`),
   CONSTRAINT `fk_rooms_hostel` FOREIGN KEY (`hostel_id`) REFERENCES `hostels` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 4a. room_images
+-- ----------------------------------------------------------------------------
+CREATE TABLE `room_images` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `room_id` INT UNSIGNED NOT NULL,
+  `image_path` VARCHAR(500) NOT NULL,
+  `is_primary` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_room_images_room` (`room_id`),
+  CONSTRAINT `fk_room_images_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -149,6 +173,8 @@ CREATE TABLE `bookings` (
   `room_id` INT UNSIGNED NOT NULL,
   `check_in` DATE NOT NULL,
   `number_of_beds` INT UNSIGNED NOT NULL DEFAULT 1,
+  `number_of_rooms` INT UNSIGNED NOT NULL DEFAULT 1,
+  `inventory_reserved` TINYINT(1) NOT NULL DEFAULT 0,
   `special_requirements` TEXT DEFAULT NULL,
   `contact_phone` VARCHAR(20) DEFAULT NULL,
   `booking_status` ENUM('pending', 'approved', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',

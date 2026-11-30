@@ -10,7 +10,10 @@ $scope = sanitizeText($_GET['scope'] ?? 'user');
 
 $pdo = getDBConnection();
 
-if ($scope === 'owner' && in_array($user['role'], ['owner', 'admin'], true)) {
+if ($scope === 'owner') {
+    if ($user['role'] !== 'owner' && !isAdminUser($user)) {
+        jsonResponse(['success' => false, 'message' => 'Owner access is required to view incoming booking requests.'], 403);
+    }
     $sql = "
         SELECT b.*, h.hostel_name, h.city, h.locality, r.room_type, r.price,
                u.full_name AS student_name, u.email AS student_email, u.phone AS student_phone
@@ -23,7 +26,10 @@ if ($scope === 'owner' && in_array($user['role'], ['owner', 'admin'], true)) {
     ";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$user['id']]);
-} elseif ($scope === 'admin' && $user['role'] === 'admin') {
+} elseif ($scope === 'admin') {
+    if (!isAdminUser($user)) {
+        jsonResponse(['success' => false, 'message' => 'Admin access is required to view all bookings.'], 403);
+    }
     $sql = "
         SELECT b.*, h.hostel_name, h.city, h.locality, r.room_type, r.price,
                u.full_name AS student_name, u.email AS student_email, u.phone AS student_phone
@@ -34,7 +40,9 @@ if ($scope === 'owner' && in_array($user['role'], ['owner', 'admin'], true)) {
         ORDER BY b.created_at DESC
     ";
     $stmt = $pdo->query($sql);
-} else {
+} elseif ($scope === 'user') {
+    // The user scope is always limited to the signed-in account. Owners and
+    // admins can use this personal view without gaining access to other users' bookings.
     $sql = "
         SELECT b.*, h.hostel_name, h.slug, h.city, h.locality, h.contact_phone AS owner_phone,
                r.room_type, r.price,
@@ -47,6 +55,8 @@ if ($scope === 'owner' && in_array($user['role'], ['owner', 'admin'], true)) {
     ";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$user['id']]);
+} else {
+    jsonResponse(['success' => false, 'message' => 'Invalid booking scope.'], 422);
 }
 
 jsonResponse(['success' => true, 'bookings' => $stmt->fetchAll()]);

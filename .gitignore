@@ -1,0 +1,20 @@
+
+# Temporary Chrome files
+tmp/
+temp/
+
+# Dependencies
+node_modules/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs
+*.log
+
+# OS files
+Thumbs.db
+.DS_Store

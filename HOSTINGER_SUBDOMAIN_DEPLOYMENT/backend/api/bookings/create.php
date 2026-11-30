@@ -3,9 +3,13 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../utils/response.php';
 require_once __DIR__ . '/../../middleware/auth.php';
+require_once __DIR__ . '/../../services/NotificationService.php';
 
 requireMethod('POST');
 $user = requireAuth();
+if ($user['role'] !== 'student') {
+    jsonResponse(['success' => false, 'message' => 'Only student accounts can submit a room booking request.'], 403);
+}
 verifyCsrfToken();
 
 $data = getJsonInput();
@@ -13,7 +17,7 @@ $hostelId     = (int) ($data['hostel_id'] ?? 0);
 $roomId       = (int) ($data['room_id'] ?? 0);
 $checkIn      = sanitizeText($data['check_in'] ?? '');
 $checkOut     = sanitizeText($data['check_out'] ?? '');
-$beds         = max(1, (int) ($data['number_of_beds'] ?? 1));
+$roomCount    = max(1, (int) ($data['number_of_rooms'] ?? $data['number_of_beds'] ?? 1));
 $requirements = sanitizeText($data['special_requirements'] ?? '');
 $contactPhone = preg_replace('/[^0-9+]/', '', sanitizeText($data['contact_phone'] ?? ''));
 
@@ -52,10 +56,10 @@ try {
     }
 
     $stmt = $pdo->prepare("
-        SELECT r.id, r.room_type, r.price, r.available_beds, h.id AS hostel_id, h.hostel_name, h.owner_id, h.approval_status
+        SELECT r.id, r.room_type, r.price, r.capacity, r.available_beds, h.id AS hostel_id, h.hostel_name, h.owner_id, h.approval_status
         FROM rooms r
         JOIN hostels h ON h.id = r.hostel_id
-        WHERE r.id = ? AND h.id = ?
+        WHERE r.id = ? AND h.id = ? AND r.is_published = 1 AND r.is_available = 1 AND r.is_archived = 0
         FOR UPDATE
     ");
     $stmt->execute([$roomId, $hostelId]);
@@ -66,25 +70,34 @@ try {
         jsonResponse(['success' => false, 'message' => 'Selected room or hostel is not available.'], 404);
     }
 
-    if ((int) $room['available_beds'] < $beds) {
+    if ((int) $room['available_beds'] < $roomCount) {
         $pdo->rollBack();
-        jsonResponse(['success' => false, 'message' => 'Not enough beds available in this room.'], 409);
+        jsonResponse(['success' => false, 'message' => 'Only ' . (int) $room['available_beds'] . ' rooms are currently available.'], 409);
     }
 
-    $totalAmount = round((float) $room['price'] * $beds, 2);
+    // Reserve the requested rooms while this row is locked so concurrent
+    // booking requests cannot exceed the available inventory.
+    $reserve = $pdo->prepare('UPDATE rooms SET available_beds = available_beds - ? WHERE id = ? AND available_beds >= ?');
+    $reserve->execute([$roomCount, $roomId, $roomCount]);
+    if ($reserve->rowCount() !== 1) {
+        $pdo->rollBack();
+        jsonResponse(['success' => false, 'message' => 'Not enough rooms are available. Please refresh and try again.'], 409);
+    }
+
+    $totalAmount = round((float) $room['price'] * $roomCount, 2);
 
     $ins = $pdo->prepare("
-        INSERT INTO bookings (user_id, hostel_id, room_id, check_in, check_out, number_of_beds, total_amount, special_requirements, contact_phone, booking_status, payment_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'unpaid')
+        INSERT INTO bookings (user_id, hostel_id, room_id, check_in, check_out, number_of_beds, number_of_rooms, inventory_reserved, total_amount, special_requirements, contact_phone, booking_status, payment_status)
+        VALUES (?, ?, ?, ?, ?, 1, ?, 1, ?, ?, ?, 'pending', 'unpaid')
     ");
-    $ins->execute([$user['id'], $hostelId, $roomId, $checkIn, $checkOutVal, $beds, $totalAmount, $requirements, $contactPhone]);
+    $ins->execute([$user['id'], $hostelId, $roomId, $checkIn, $checkOutVal, $roomCount, $totalAmount, $requirements, $contactPhone]);
     $bookingId = (int) $pdo->lastInsertId();
 
     createNotification(
         $pdo,
         (int) $room['owner_id'],
         'New Booking Request',
-        "You received a booking request for $beds bed(s) in {$room['room_type']} at {$room['hostel_name']}.",
+        "You received a request for $roomCount room(s) of {$room['room_type']} at {$room['hostel_name']}.",
         [
             'type'           => 'new_booking_request',
             'booking_id'     => $bookingId,

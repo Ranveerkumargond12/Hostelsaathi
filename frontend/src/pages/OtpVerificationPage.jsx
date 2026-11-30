@@ -11,6 +11,7 @@ import {
   speakVoiceFeedback,
 } from '../utils/voicePhoneParser';
 import api from '../services/api';
+import { isAdminUser } from '../utils/authorization';
 
 export default function OtpVerificationPage() {
   const location = useLocation();
@@ -18,7 +19,16 @@ export default function OtpVerificationPage() {
   const { verifyOtpLogin } = useAuth();
   const { showToast } = useToast();
 
-  const initialPhone = location.state?.phone || '';
+  const initialPhone = (() => {
+    const routePhone = location.state?.phone || '';
+    try {
+      const phone = routePhone || window.sessionStorage.getItem('hs.pendingOtpPhone') || '';
+      if (phone) window.sessionStorage.setItem('hs.pendingOtpPhone', phone);
+      return phone;
+    } catch {
+      return routePhone;
+    }
+  })();
   const initialLang = location.state?.lang || 'en';
   const autoVoice = Boolean(location.state?.autoVoice);
   const fromPath = location.state?.from;
@@ -27,7 +37,7 @@ export default function OtpVerificationPage() {
   const [digits, setDigits] = useState(['', '', '', '']);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [demoMode, setDemoMode] = useState(true);
+  const [demoMode, setDemoMode] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState('');
   const inputRefs = useRef([]);
@@ -127,6 +137,7 @@ export default function OtpVerificationPage() {
     try {
       const res = await verifyOtpLogin({ phone, otp, preferred_language: initialLang });
       if (res.success) {
+        try { window.sessionStorage.removeItem('hs.pendingOtpPhone'); } catch {}
         showToast(
           res.is_new_user
             ? 'Account created & logged in via Demo Verification!'
@@ -134,7 +145,7 @@ export default function OtpVerificationPage() {
           'success'
         );
         if (fromPath) return navigate(fromPath, { replace: true });
-        if (res.user.role === 'admin') navigate('/admin', { replace: true });
+        if (isAdminUser(res.user)) navigate('/admin', { replace: true });
         else if (res.user.role === 'owner') navigate('/owner', { replace: true });
         else navigate('/dashboard', { replace: true });
       }
@@ -175,11 +186,32 @@ export default function OtpVerificationPage() {
       recognition.interimResults = false;
       recognitionRef.current = recognition;
       setListening(true);
-      setVoiceNote('Mic ON (hands-free) — speak 4 digits, then say "Verify" / "Continue".');
+      setVoiceNote('Mic ON — speak 4 digits, say “Verify”, “Clear code”, “Change number”, or “Stop listening”.');
 
       recognition.onresult = async (event) => {
         const lastResult = event.results?.[event.results.length - 1];
         const spoken = lastResult?.[0]?.transcript || '';
+        const spokenCommand = spoken.toLowerCase().trim();
+
+        if (/\b(change number|edit number|go back|back to login|login page)\b/.test(spokenCommand) || /नंबर बदलो|वापस लॉगिन|लॉगिन पर/.test(spokenCommand)) {
+          manualStopRef.current = true;
+          setListening(false);
+          try { recognition.stop(); } catch {}
+          navigate('/login', { state: { phone }, replace: true });
+          return;
+        }
+        if (/\b(clear code|clear otp|reset code)\b/.test(spokenCommand) || /कोड साफ|ओटीपी साफ/.test(spokenCommand)) {
+          handleDemoResend();
+          setVoiceNote('Code cleared. Speak the four digits again, then say “verify”.');
+          return;
+        }
+        if (/\b(stop listening|mic off|stop microphone)\b/.test(spokenCommand) || /माइक बंद|सुनना बंद/.test(spokenCommand)) {
+          manualStopRef.current = true;
+          setListening(false);
+          try { recognition.stop(); } catch {}
+          setVoiceNote('Microphone stopped.');
+          return;
+        }
         const spokenOtp = parseSpokenOtp(spoken);
         const wantsVerify = hasVoiceContinueCommand(spoken);
 
@@ -250,7 +282,7 @@ export default function OtpVerificationPage() {
     setDigits(['', '', '', '']);
     setError('');
     inputRefs.current[0]?.focus();
-    showToast('Demo Mode active — no SMS sent. Enter any 4-digit code (e.g. 1234).', 'info');
+    showToast('Code field cleared. No SMS was sent in Demo Mode.', 'info');
   };
 
   const fillQuickOtp = (code) => {
@@ -305,7 +337,12 @@ export default function OtpVerificationPage() {
           </div>
         )}
 
-        <form onSubmit={handleVerify} className="space-y-5">
+        {!demoMode ? (
+          <div className="mb-5 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+            Mobile OTP sign-in is unavailable because no SMS provider is configured. Use email and password instead.
+            <Link to="/login" className="block mt-3 font-bold underline">Return to email login</Link>
+          </div>
+        ) : <form onSubmit={handleVerify} className="space-y-5">
           <div>
             <label className="block text-xs font-bold text-[#20002E] mb-2">
               Enter 4-Digit Demo Code
@@ -355,9 +392,9 @@ export default function OtpVerificationPage() {
             </button>
           </div>
           {voiceNote && <p className="text-xs text-[#555555] font-medium">{voiceNote}</p>}
-        </form>
+        </form>}
 
-        <div className="mt-5 flex items-center justify-between text-xs">
+        {demoMode && <div className="mt-5 flex items-center justify-between text-xs">
           <Link
             to="/login"
             state={{ phone }}
@@ -370,9 +407,9 @@ export default function OtpVerificationPage() {
             onClick={handleDemoResend}
             className="inline-flex items-center gap-1 font-bold text-[#FF4B2B] hover:underline"
           >
-            <RefreshCw className="w-3.5 h-3.5" /> Reset Demo Code
+            <RefreshCw className="w-3.5 h-3.5" /> Clear Code
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );

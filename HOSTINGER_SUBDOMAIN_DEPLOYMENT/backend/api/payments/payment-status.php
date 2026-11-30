@@ -28,7 +28,7 @@ if ($bookingId > 0) {
     if (!$row) {
         jsonResponse(['success' => false, 'message' => 'Booking not found.'], 404);
     }
-    $canView = ($user['role'] === 'admin')
+    $canView = isAdminUser($user)
         || ((int) ($row['user_id'] ?? 0) === $user['id'])
         || ((int) $row['owner_id'] === $user['id']);
     if (!$canView) {

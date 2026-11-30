@@ -12,18 +12,21 @@ export default function MyBookingsPage() {
   const [bookings, setBookings] = useState([]);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const [bRes, pRes] = await Promise.all([
         api.get('/bookings/list.php'),
         api.get('/payments/payment-status.php').catch(() => ({ data: { success: false } })),
       ]);
-      if (bRes.data.success) setBookings(bRes.data.bookings || []);
+      if (!bRes.data.success) throw new Error(bRes.data.message || 'Booking request failed.');
+      setBookings(bRes.data.bookings || []);
       if (pRes.data?.success) setPayments(pRes.data.payments || []);
     } catch {
-      showToast('Failed to load bookings.', 'error');
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -96,6 +99,14 @@ export default function MyBookingsPage() {
             <div className="space-y-4">
               {[1, 2].map((n) => <div key={n} className="h-32 rounded-3xl bg-white animate-pulse" />)}
             </div>
+          ) : loadError ? (
+            <div className="bg-white rounded-3xl p-10 text-center border border-[#E6E6FA]">
+              <p className="text-lg font-bold text-[#20002E] mb-2">Bookings could not be loaded</p>
+              <p className="text-sm text-[#888888] mb-4">Please check your connection and try again.</p>
+              <button onClick={loadBookings} className="px-6 py-2.5 rounded-full bg-[#FF4B2B] text-white font-bold text-sm">
+                Try Again
+              </button>
+            </div>
           ) : bookings.length === 0 ? (
             <div className="bg-white rounded-3xl p-12 text-center border border-[#E6E6FA]">
               <p className="text-lg font-bold text-[#20002E] mb-2">No booking requests yet</p>
@@ -106,7 +117,9 @@ export default function MyBookingsPage() {
           ) : (
             <div className="space-y-4">
               {bookings.map((b) => {
-                const payable = Number(b.total_amount || 0) > 0 ? Number(b.total_amount) : Number(b.price) * Number(b.number_of_beds || 1);
+                const payable = Number(b.total_amount || 0) > 0
+                  ? Number(b.total_amount)
+                  : Number(b.price) * Number(b.number_of_rooms ?? b.number_of_beds ?? 1);
                 const payStatus = b.payment_status || 'unpaid';
                 const canPay = !['cancelled', 'rejected'].includes(b.booking_status) && !['paid', 'refunded', 'partial_refund'].includes(payStatus);
 
@@ -131,7 +144,7 @@ export default function MyBookingsPage() {
                         </p>
                         <p className="text-xs font-semibold text-[#333333] mt-1.5 flex flex-wrap items-center gap-2">
                           <span>{b.room_type}</span> &bull;
-                          <span>{b.number_of_beds} bed(s)</span> &bull;
+                          <span>{b.number_of_rooms ?? b.number_of_beds} rooms</span> &bull;
                           <span className="inline-flex items-center gap-1">
                             <Calendar className="w-3.5 h-3.5 text-[#FF4B2B]" /> {b.check_in}
                             {b.check_out ? ` to ${b.check_out}` : ''}

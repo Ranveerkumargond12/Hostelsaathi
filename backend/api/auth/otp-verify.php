@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../middleware/rate_limit.php';
 require_once __DIR__ . '/../../services/NotificationService.php';
 
 requireMethod('POST');
+verifyCsrfToken();
 
 // Rate limit: max 15 OTP verification attempts per 5 minutes
 rateLimitOrDeny('otp_verify', 15, 300);

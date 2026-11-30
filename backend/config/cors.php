@@ -3,12 +3,16 @@
  * CORS & Secure Session Bootstrap
  */
 require_once __DIR__ . '/env_loader.php';
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
 
 $allowedOrigins = [
     'http://localhost:5173',
     'http://127.0.0.1:5173',
     'http://localhost:5174',
     'http://127.0.0.1:5174',
+    'http://localhost:5175',
+    'http://127.0.0.1:5175',
     'http://localhost:3000',
     'http://localhost',
     'https://hostelsaathi.com',
@@ -67,8 +71,9 @@ $absoluteLifetime = 86400 * 7;
 if (!empty($_SESSION['user_id'])) {
     $lastActivity = (int) ($_SESSION['last_activity'] ?? 0);
     $createdAt    = (int) ($_SESSION['session_created_at'] ?? 0);
-    $isExpired = ($lastActivity > 0 && ($now - $lastActivity) > $idleTimeout)
-        || ($createdAt > 0 && ($now - $createdAt) > $absoluteLifetime);
+    $isExpired = $lastActivity <= 0 || $createdAt <= 0
+        || ($now - $lastActivity) > $idleTimeout
+        || ($now - $createdAt) > $absoluteLifetime;
 
     if ($isExpired) {
         $_SESSION = [];

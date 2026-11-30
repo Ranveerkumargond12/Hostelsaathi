@@ -5,13 +5,14 @@ require_once __DIR__ . '/../../utils/response.php';
 require_once __DIR__ . '/../../middleware/rate_limit.php';
 
 requireMethod('POST');
+verifyCsrfToken();
 
 // Rate limit: max 10 login attempts per minute per IP
 rateLimitOrDeny('login', 10, 60);
 
 $data = getJsonInput();
 
-$identifier = sanitizeText($data['identifier'] ?? ($data['email'] ?? ''));
+$identifier = strtolower(sanitizeText($data['identifier'] ?? ($data['email'] ?? '')));
 $password   = (string) ($data['password'] ?? '');
 
 if ($identifier === '' || $password === '') {

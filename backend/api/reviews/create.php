@@ -22,7 +22,7 @@ $pdo = getDBConnection();
 // Only users with an approved booking can submit a verified review
 $eligible = $pdo->prepare("SELECT id FROM bookings WHERE user_id = ? AND hostel_id = ? AND booking_status = 'approved' LIMIT 1");
 $eligible->execute([$user['id'], $hostelId]);
-if (!$eligible->fetch() && $user['role'] !== 'admin') {
+if (!$eligible->fetch() && !isAdminUser($user)) {
     jsonResponse(['success' => false, 'message' => 'Only residents with an approved booking at this hostel can submit a review.'], 403);
 }
 

@@ -46,6 +46,8 @@ services:
       HS_DB_NAME: ${DB_NAME:-hostelsaathi}
       HS_DB_USER: ${DB_USER:-hostelsaathi_user}
       HS_DB_PASS: ${DB_PASS:?DB_PASS must be set in .env}
+      HS_APP_ENV: ${HS_APP_ENV:-local}
+      DEMO_OTP_MODE: ${DEMO_OTP_MODE:-false}
       CORS_ALLOWED_ORIGIN: ${FRONTEND_URL:-http://localhost:5173}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}

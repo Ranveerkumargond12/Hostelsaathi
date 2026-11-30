@@ -4,6 +4,17 @@
  */
 require_once __DIR__ . '/../config/database.php';
 
+if (!defined('HS_ADMIN_USER_ID')) {
+    define('HS_ADMIN_USER_ID', 1);
+}
+
+function isAdminUser(?array $user): bool
+{
+    return $user !== null
+        && (int) ($user['id'] ?? 0) === HS_ADMIN_USER_ID
+        && ($user['role'] ?? '') === 'admin';
+}
+
 function getCurrentUser(): ?array
 {
     if (empty($_SESSION['user_id'])) {

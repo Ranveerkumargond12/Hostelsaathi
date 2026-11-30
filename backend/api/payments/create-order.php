@@ -36,7 +36,7 @@ try {
         $pdo->rollBack();
         jsonResponse(['success' => false, 'message' => 'Booking not found.'], 404);
     }
-    if ((int) $booking['user_id'] !== $user['id'] && $user['role'] !== 'admin') {
+    if ((int) $booking['user_id'] !== $user['id'] && !isAdminUser($user)) {
         $pdo->rollBack();
         jsonResponse(['success' => false, 'message' => 'Unauthorized to pay for this booking.'], 403);
     }
@@ -50,7 +50,7 @@ try {
     }
 
     // Server-side authoritative amount calculation
-    $amountInr = round((float) $booking['room_price'] * max(1, (int) $booking['number_of_beds']), 2);
+    $amountInr = round((float) $booking['room_price'] * max(1, (int) ($booking['number_of_rooms'] ?? 1)), 2);
     if ((float) $booking['total_amount'] <= 0) {
         $pdo->prepare('UPDATE bookings SET total_amount = ? WHERE id = ?')->execute([$amountInr, $bookingId]);
     } else {

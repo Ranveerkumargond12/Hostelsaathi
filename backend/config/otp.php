@@ -1,32 +1,17 @@
 <?php
 /**
  * HostelSaathi – OTP & Demo Verification Configuration
- * Demo Mode is enabled by default and configurable via DEMO_OTP_MODE env var
- * or `platform_settings` (`demo_otp_mode`).
+ * Demo OTP is available only when explicitly enabled in a local/development
+ * environment. It is never enabled by a database setting on production.
  * Ready for future real SMS OTP provider integration.
  */
 
 function isDemoOtpMode(?PDO $pdo = null): bool
 {
-    $envVal = getenv('DEMO_OTP_MODE');
-    if ($envVal !== false && trim((string) $envVal) !== '') {
-        return filter_var($envVal, FILTER_VALIDATE_BOOLEAN);
-    }
-
-    if ($pdo !== null) {
-        try {
-            $stmt = $pdo->prepare("SELECT setting_value FROM platform_settings WHERE setting_key = 'demo_otp_mode' LIMIT 1");
-            $stmt->execute();
-            $dbVal = $stmt->fetchColumn();
-            if ($dbVal !== false) {
-                return filter_var($dbVal, FILTER_VALIDATE_BOOLEAN);
-            }
-        } catch (Throwable $e) {
-            // Fall back to default true if platform_settings is unavailable
-        }
-    }
-
-    return true;
+    $environment = strtolower(trim((string) (getenv('HS_APP_ENV') ?: 'production')));
+    $isDevelopment = in_array($environment, ['local', 'development', 'test'], true);
+    $demoEnabled = filter_var(getenv('DEMO_OTP_MODE') ?: 'false', FILTER_VALIDATE_BOOLEAN);
+    return $isDevelopment && $demoEnabled;
 }
 
 /**
